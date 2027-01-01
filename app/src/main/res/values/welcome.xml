@@ -1,0 +1,31 @@
+<resources>
+    <string name="welcome_help">使用帮助</string>
+    <string name="welcome_title">播放你的视频</string>
+    <string name="welcome_subtitle">选一个手机里的视频就能播放，无需订阅。</string>
+    <string name="welcome_sample">试看 24 秒无声短片</string>
+    <string name="sample_name">月升 · 无声短片</string>
+    <string name="sample_hint">这段短片随应用提供。试试暂停、拖动进度条或快进 10 秒。</string>
+    <string name="sample_failed">短片暂时无法播放。请重试或打开本地视频。</string>
+    <string name="welcome_help_live">直播列表</string>
+    <string name="welcome_help_live_body">有自己的频道列表？打开「直播」，选择文件或输入列表网址，再点选频道。</string>
+    <string name="welcome_open_local">打开本地视频</string>
+    <string name="welcome_add_subscription">添加订阅源</string>
+
+    <string name="welcome_pinned">已固定</string>
+    <string name="welcome_unpin">取消固定</string>
+    <string name="welcome_continue">继续观看</string>
+    <string name="welcome_play_from_start">从头播放</string>
+    <string name="welcome_choose_another">选择其他视频</string>
+    <string name="welcome_unavailable">文件已失效，请重新选择视频</string>
+    <string name="welcome_progress">"已看 %1$s  /  %2$s"</string>
+    <string name="welcome_elapsed">已看 %1$s</string>
+
+    <string name="welcome_help_title">如何开始观看？</string>
+    <string name="welcome_local_video">本地视频</string>
+    <string name="welcome_help_local">在系统文件选择器里选一个视频即可播放，无需订阅。添加订阅后，也可从「我的」打开本地视频。</string>
+    <string name="welcome_help_pin_title">固定与续播</string>
+    <string name="welcome_help_pin">在播放页点「固定到首页」，允许 LumaPlay 持续读取这个视频。一次只能固定一个。点「取消固定」可释放授权。无痕模式下会隐藏固定的视频。</string>
+    <string name="welcome_help_sources_title">在线片源</string>
+    <string name="welcome_help_sources">LumaPlay 不内置片源。添加并选中可信的 TVBox 订阅，返回首页即可浏览和搜索。第三方配置可能加载扩展代码。</string>
+    <string name="welcome_help_close">知道了</string>
+</resources>

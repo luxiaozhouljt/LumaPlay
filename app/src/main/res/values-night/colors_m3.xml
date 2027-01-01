@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- LumaPlay OLED 暗黑影院 Material 3 色板（与 values/colors_m3.xml 保持一致，锁定 OLED 深黑氛围） -->
+<resources>
+    <color name="md_primary">#F1F667</color>
+    <color name="md_on_primary">#0A0A0B</color>
+    <color name="md_primary_container">#303215</color>
+    <color name="md_on_primary_container">#F7FA9A</color>
+    <color name="md_secondary">#A3A3AB</color>
+    <color name="md_on_secondary">#141416</color>
+    <color name="md_secondary_container">#1D1D20</color>
+    <color name="md_on_secondary_container">#F5F5F7</color>
+    <color name="md_tertiary">#F7FA9A</color>
+    <color name="md_on_tertiary">#0A0A0B</color>
+    <color name="md_tertiary_container">#282A12</color>
+    <color name="md_on_tertiary_container">#F7FA9A</color>
+    <color name="md_error">#FF453A</color>
+    <color name="md_on_error">#230404</color>
+    <color name="md_error_container">#4C1313</color>
+    <color name="md_on_error_container">#FFDAD6</color>
+    <color name="md_background">#0A0A0B</color>
+    <color name="md_on_background">#F5F5F7</color>
+    <color name="md_surface">#0A0A0B</color>
+    <color name="md_on_surface">#F5F5F7</color>
+    <color name="md_surface_variant">#1D1D20</color>
+    <color name="md_on_surface_variant">#A3A3AB</color>
+    <color name="md_outline">#323238</color>
+    <color name="md_outline_variant">#242428</color>
+    <color name="md_inverse_surface">#F5F5F7</color>
+    <color name="md_inverse_on_surface">#141416</color>
+    <color name="md_inverse_primary">#9AA02E</color>
+    <color name="md_surface_dim">#050506</color>
+    <color name="md_surface_bright">#28282D</color>
+    <color name="md_surface_container_lowest">#050506</color>
+    <color name="md_surface_container_low">#101012</color>
+    <color name="md_surface_container">#141416</color>
+    <color name="md_surface_container_high">#1D1D20</color>
+    <color name="md_surface_container_highest">#28282D</color>
+    <color name="md_scrim">#000000</color>
+</resources>

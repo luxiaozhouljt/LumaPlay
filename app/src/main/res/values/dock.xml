@@ -1,0 +1,7 @@
+<resources>
+    <string name="dock_home">首页</string>
+    <string name="dock_live">直播</string>
+    <string name="dock_offline">离线</string>
+    <string name="dock_me">我的</string>
+    <string name="dock_search">搜索</string>
+</resources>

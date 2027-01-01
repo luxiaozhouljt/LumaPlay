@@ -1,0 +1,27 @@
+<resources>
+    <string name="live_start">添加直播列表</string>
+    <string name="live_explain">从文件或网址导入自己的频道。支持 M3U、M3U8、TXT 和 JSON 列表，大小不超过 8 MB。</string>
+    <string name="live_file_action">从文件导入</string>
+    <string name="live_url_action">输入列表地址</string>
+    <string name="live_url_field">直播列表地址</string>
+    <string name="live_url_invalid">请输入完整的 HTTP 或 HTTPS 地址</string>
+    <string name="live_add_action">添加</string>
+    <string name="live_cancel_action">取消</string>
+    <string name="live_loading">正在检查直播列表…</string>
+    <string name="live_fail_title">无法加载直播列表</string>
+    <string name="live_bad_data">没有找到可播放的频道。请检查文件格式或换一个列表。</string>
+    <string name="live_fail_io">请检查网络、列表地址或文件是否可用，然后重试。</string>
+    <string name="live_fail_size">列表超过 8 MB，请选择更小的文件。</string>
+    <string name="live_fail_save">无法保存设置。请检查存储空间后重试。</string>
+    <string name="live_try_again">重试</string>
+    <string name="live_pick_channel">请选择下方频道</string>
+    <string name="live_source_position">线路 %1$d / %2$d</string>
+    <string name="live_failed_lines">当前频道的所有线路都无法播放</string>
+    <string name="live_prev_source">上一条线路</string>
+    <string name="live_next_source">下一条线路</string>
+    <string name="live_cast_action">投屏</string>
+    <string name="live_settings_action">播放设置</string>
+    <string name="live_switching">正在尝试备用线路…</string>
+    <string name="live_back_to_channel">回到当前频道</string>
+    <string name="live_large_note">仅添加你信任的列表。</string>
+</resources>

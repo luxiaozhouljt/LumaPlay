@@ -1,0 +1,16 @@
+<resources>
+    <string name="about40_title">About LumaPlay</string>
+    <string name="about40_back">Back</string>
+    <string name="about40_version">v%1$s</string>
+    <string name="about40_candidate">Release candidate</string>
+    <string name="about40_project">Project license</string>
+    <string name="about40_third_party">Third-party notices</string>
+    <string name="about40_scope">You can read a selection of third-party licenses and notices offline.</string>
+    <string name="about40_commons_license">Commons Lang 3 license</string>
+    <string name="about40_commons_notice">Commons Lang 3 notice</string>
+    <string name="about40_brotli_license">Brotli decoder license</string>
+    <string name="about40_intro">LumaPlay is a free Android video player licensed under AGPL-3.0. Play local videos or import a TVBox configuration to switch sources, save videos offline or cast to a TV.</string>
+    <string name="about40_credits_title">Upstream projects</string>
+    <string name="about40_loading">Opening the bundled document…</string>
+    <string name="about40_unavailable">This document could not be opened. Return to About to read another document.</string>
+</resources>

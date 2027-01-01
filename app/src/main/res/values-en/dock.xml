@@ -1,0 +1,7 @@
+<resources>
+    <string name="dock_home">Home</string>
+    <string name="dock_live">Live</string>
+    <string name="dock_offline">Offline</string>
+    <string name="dock_me">Me</string>
+    <string name="dock_search">Search</string>
+</resources>

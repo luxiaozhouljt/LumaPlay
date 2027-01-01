@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility40_channel">LumaPlay background playback</string>
+    <string name="accessibility40_playing">Now playing</string>
+    <string name="accessibility40_paused">Paused</string>
+    <string name="accessibility40_stop">Stop background playback and close the player</string>
+    <string name="accessibility40_skip">Skip intro and credits</string>
+    <string name="accessibility40_intro_less">Skip less of the intro</string>
+    <string name="accessibility40_intro_more">Skip more of the intro</string>
+    <string name="accessibility40_credits_less">Skip less of the credits</string>
+    <string name="accessibility40_credits_more">Skip more of the credits</string>
+    <string name="accessibility40_reset">Reset</string>
+</resources>

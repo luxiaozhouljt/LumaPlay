@@ -1,0 +1,24 @@
+<resources>
+    <string name="about40_title">关于 LumaPlay</string>
+    <string name="about40_back">返回</string>
+    <string name="about40_version">v%1$s</string>
+    <string name="about40_candidate">候选版</string>
+    <string name="about40_project">项目许可</string>
+    <string name="about40_third_party">第三方开源声明</string>
+    <string name="about40_scope">以下收录了部分第三方组件的许可和声明，可离线阅读。</string>
+    <string name="about40_commons_license">Commons Lang 3 许可</string>
+    <string name="about40_commons_notice">Commons Lang 3 声明</string>
+    <string name="about40_brotli_license">Brotli 解码器许可</string>
+    <string name="about40_intro">LumaPlay 是一款免费的 Android 播放器，采用 AGPL-3.0 许可。你可以播放本地视频，也可以导入 TVBox 配置，切换播放线路、离线缓存或投屏。</string>
+    <string name="about40_credits_title">上游项目致谢</string>
+    <string-array name="about40_credits" translatable="false">
+        <item>kertou/TVBox-mobile (AGPL-3.0)</item>
+        <item>XiaoRanLiu3119/TVBoxOS-Mobile</item>
+        <item>CatVodTVOfficial/TVBoxOSC</item>
+        <item>q215613905/TVBoxOS</item>
+        <item>Google ExoPlayer (Apache-2.0)</item>
+        <item>Bilibili IJKPlayer (LGPL-2.1+)</item>
+    </string-array>
+    <string name="about40_loading">正在读取内置文档…</string>
+    <string name="about40_unavailable">无法读取这份内置文档。请返回关于页，查看其他文档。</string>
+</resources>

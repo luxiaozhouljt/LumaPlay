@@ -1,0 +1,58 @@
+<resources>
+    <string name="local_play_action">播放</string>
+    <string name="local_pause_action">暂停</string>
+    <string name="local_retry_action">重试</string>
+    <string name="local_timeline">播放进度</string>
+    <string name="local_back_ten">后退 10 秒</string>
+    <string name="local_forward_ten">前进 10 秒</string>
+    <string name="local_pin_note">首页只记住这一个本地视频。固定期间，应用会持续保留此文件的读取权限。</string>
+    <string name="local_pin_action">固定到首页</string>
+    <string name="local_pin_done">已固定到首页</string>
+    <string name="local_pin_removed">已取消固定，视频文件仍保留</string>
+    <string name="local_pin_replace">替换首页视频？</string>
+    <string name="local_pin_explain">将保留这个视频的读取授权，并取消原视频的固定。两个文件都会保留。</string>
+    <string name="local_pin_confirm">替换</string>
+    <string name="local_pin_failed">无法保留文件授权，请从系统文件中选择本地视频</string>
+    <string name="local_unpin_failed">未能取消固定，请重试</string>
+    <string name="local_pin_read_failed">暂时无法读取固定的视频</string>
+    <string name="local_pick_failed">无法打开视频，请重新选择</string>
+    <string name="local_picker_missing">找不到系统文件选择器，请先启用系统「文件」应用</string>
+    <string name="local_picker_denied">无法打开系统文件选择器，请检查系统设置</string>
+
+    <style name="LocalTime">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:text">00:00</item>
+    </style>
+
+    <style name="LocalAction" parent="Widget.Material3.Button">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconPadding">10dp</item>
+        <item name="iconSize">21dp</item>
+        <item name="cornerRadius">18dp</item>
+    </style>
+
+    <style name="LocalSkip" parent="Widget.Material3.Button.TextButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:minHeight">64dp</item>
+        <item name="android:paddingStart">2dp</item>
+        <item name="android:paddingEnd">2dp</item>
+        <item name="android:textColor">#E4E4EA</item>
+        <item name="android:textSize">14sp</item>
+        <item name="iconGravity">textTop</item>
+        <item name="iconTint">#F5F5F6</item>
+        <item name="iconPadding">5dp</item>
+        <item name="iconSize">26dp</item>
+    </style>
+</resources>

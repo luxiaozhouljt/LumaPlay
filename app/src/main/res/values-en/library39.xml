@@ -1,0 +1,38 @@
+<resources>
+    <string name="lib39_my_library">My library</string>
+    <string name="lib39_no_sub">No subscription</string>
+    <string name="lib39_unnamed_sub">Unnamed subscription</string>
+    <string name="lib39_active_sub">Active subscription — %1$s</string>
+    <string name="lib39_downloads">Downloads</string>
+    <string name="lib39_media">Sources and playback</string>
+    <string name="lib39_local_info">Choose a video on this device</string>
+    <string name="lib39_subscribe_info">Import or switch TVBox subscriptions</string>
+    <string name="lib39_live">Live TV</string>
+    <string name="lib39_live_info">M3U, M3U8, TXT and JSON playlists</string>
+    <string name="lib39_settings">Playback &amp; settings</string>
+    <string name="lib39_records">Viewing activity</string>
+    <string name="lib39_about">About LumaPlay</string>
+    <string name="lib39_opening">Open video details</string>
+    <string name="lib39_select">Select this item</string>
+    <string name="lib39_source_options">Show source options</string>
+    <string name="lib39_loading">Loading library…</string>
+    <string name="lib39_updating">Updating library…</string>
+    <string name="lib39_clear_history">Clear search history</string>
+    <string name="lib39_clear_query">Clear search text</string>
+    <string name="lib39_search_hit">Open %2$s from %1$s</string>
+    <string name="lib39_play">Play %1$s</string>
+    <string name="lib39_search_filter">Filter by source</string>
+    <string name="lib39_find_recent">Search again</string>
+    <plurals name="lib39_sites">
+        <item quantity="one">%1$d source</item>
+        <item quantity="other">%1$d sources</item>
+    </plurals>
+    <plurals name="lib39_entries">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+    <plurals name="lib39_titles">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
+</resources>

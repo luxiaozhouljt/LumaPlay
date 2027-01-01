@@ -1,0 +1,35 @@
+<resources>
+    <string name="lib39_my_library">我的片库</string>
+    <string name="lib39_no_sub">未配置订阅</string>
+    <string name="lib39_unnamed_sub">未命名订阅</string>
+    <string name="lib39_active_sub">当前订阅：%1$s</string>
+    <string name="lib39_downloads">离线缓存</string>
+    <string name="lib39_media">片源与播放</string>
+    <string name="lib39_local_info">用系统文件选择器打开一个视频</string>
+    <string name="lib39_subscribe_info">导入或切换网络和本地 TVBox 订阅</string>
+    <string name="lib39_live">频道直播</string>
+    <string name="lib39_live_info">支持 M3U、M3U8、TXT 和 JSON 直播源</string>
+    <string name="lib39_settings">播放与系统设置</string>
+    <string name="lib39_records">观影记录</string>
+    <string name="lib39_about">关于 LumaPlay</string>
+    <string name="lib39_opening">打开影片详情</string>
+    <string name="lib39_select">选择此项</string>
+    <string name="lib39_source_options">查看片源选项</string>
+    <string name="lib39_loading">正在读取片库…</string>
+    <string name="lib39_updating">正在更新片库…</string>
+    <string name="lib39_clear_history">清空搜索历史</string>
+    <string name="lib39_clear_query">清除搜索内容</string>
+    <string name="lib39_search_hit">从%1$s打开《%2$s》</string>
+    <string name="lib39_play">播放《%1$s》</string>
+    <string name="lib39_search_filter">按片源筛选</string>
+    <string name="lib39_find_recent">再次搜索</string>
+    <plurals name="lib39_sites">
+        <item quantity="other">%1$d 个片库</item>
+    </plurals>
+    <plurals name="lib39_entries">
+        <item quantity="other">%1$d 条</item>
+    </plurals>
+    <plurals name="lib39_titles">
+        <item quantity="other">%1$d 部</item>
+    </plurals>
+</resources>

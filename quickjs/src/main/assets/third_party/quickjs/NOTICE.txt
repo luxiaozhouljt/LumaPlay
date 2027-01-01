@@ -1,0 +1,15 @@
+LumaPlay QuickJS Android bridge (arm64-v8a)
+
+QuickJS 2021-03-27, OpenWebF fork, distributed under MIT.txt
+Copyright (c) 2017-2021 Fabrice Bellard
+Copyright (c) 2017-2021 Charlie Gordon
+https://github.com/openwebf/quickjs/tree/52893a16038ea55964e0bf59ba65afad830c3509
+
+quickjs-wrapper 0.22.2-beta by Harlon Wang, distributed under Apache-2.0.txt
+https://github.com/HarlonWang/quickjs-wrapper/tree/7a204cfa5b366770b4fe7d083b31161aba6073fd
+
+LumaPlay uses a modified wrapper with OpenWebF's KBC1 bytecode reader and
+writer. Changes include the local JNI signatures, module loading, export
+selection, property enumeration, array append and object diagnostics.
+Built with Android NDK r28c. See quickjs/native/README.md in the LumaPlay
+source tree for the patch, build commands and source archive checksums.

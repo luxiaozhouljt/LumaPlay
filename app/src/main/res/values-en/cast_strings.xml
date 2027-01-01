@@ -1,0 +1,18 @@
+<resources>
+    <string name="cast_dialog_title">Cast to TV</string>
+    <string name="cast_close">Close</string>
+    <string name="cast_refresh">Refresh</string>
+    <string name="cast_no_media">No stream available to cast</string>
+    <string name="cast_private">This link contains credentials. Choose another stream to cast safely.</string>
+    <string name="cast_unsupported">Choose a direct HTTP or HTTPS link that the TV can access.</string>
+    <string name="cast_service_failed">Cannot connect to the casting service. Tap Refresh to retry.</string>
+    <string name="cast_unknown_device">Unnamed receiver</string>
+    <string name="cast_searching">Looking for TVs on this network…</string>
+    <string name="cast_choose">Choose a trusted TV to share the video link.</string>
+    <string name="cast_empty">No TV found. Connect both devices to the same network, enable DLNA and tap Refresh.</string>
+    <string name="cast_sending">Requesting playback…</string>
+    <string name="cast_accepted">The TV accepted the request. Closing this window will keep the cast running.</string>
+    <string name="cast_failed">Playback failed. Tap the TV to retry or choose another stream.</string>
+    <string name="cast_timeout">The TV timed out. Check your network and tap the TV to retry.</string>
+    <string name="cast_disconnected">TV disconnected. Tap Refresh or choose another device.</string>
+</resources>

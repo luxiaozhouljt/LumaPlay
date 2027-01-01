@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline39_title">Downloads</string>
+    <string name="offline39_clear">Clear all</string>
+    <string name="offline39_empty">No downloads yet</string>
+    <string name="offline39_empty_hint">Open a title and choose Download to save episodes for offline viewing.</string>
+    <string name="offline39_list">Saved titles</string>
+    <string name="offline39_storage">Device storage</string>
+    <string name="offline39_free">%1$s free of %2$s</string>
+    <string name="offline39_app_size">LumaPlay · %1$s</string>
+    <string name="offline39_other">Other</string>
+    <string name="offline39_available">Free</string>
+    <string name="offline39_pending">…</string>
+    <string name="offline39_open">View downloaded episodes</string>
+    <string name="offline39_remove">Remove downloads for %1$s</string>
+    <string name="offline39_unavailable">Storage unavailable</string>
+    <string name="offline39_wifi">Waiting for Wi-Fi</string>
+    <string name="offline39_network">Waiting for a connection</string>
+    <string name="offline39_delete_all">Clear all downloads</string>
+    <string name="offline39_delete_one">Remove downloads</string>
+    <string name="offline39_cancel">Cancel</string>
+    <string name="offline39_delete">Delete</string>
+    <string name="offline39_delete_error">Some downloads could not be deleted. Try again.</string>
+    <string name="offline39_downloading">Downloading</string>
+    <string name="offline39_queued">Queued</string>
+    <string name="offline39_paused">Paused</string>
+    <string name="offline39_failed">Download error</string>
+    <string name="offline39_progress">%1$d of %2$d downloaded</string>
+    <plurals name="offline39_count">
+        <item quantity="one">%1$d title · Touch and hold to delete</item>
+        <item quantity="other">%1$d titles · Touch and hold to delete</item>
+    </plurals>
+    <plurals name="offline39_done">
+        <item quantity="one">%1$d episode downloaded</item>
+        <item quantity="other">%1$d episodes downloaded</item>
+    </plurals>
+    <plurals name="offline39_failures">
+        <item quantity="one">%1$d failed episode</item>
+        <item quantity="other">%1$d failed episodes</item>
+    </plurals>
+    <plurals name="offline39_all_message">
+        <item quantity="one">Delete all downloads and tasks for %1$d episode?</item>
+        <item quantity="other">Delete all downloads and tasks for %1$d episodes?</item>
+    </plurals>
+    <plurals name="offline39_series_message">
+        <item quantity="one">Delete the download and task for %2$d episode of “%1$s”?</item>
+        <item quantity="other">Delete the downloads and tasks for %2$d episodes of “%1$s”?</item>
+    </plurals>
+</resources>

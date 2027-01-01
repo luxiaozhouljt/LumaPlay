@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download310_title">Downloads</string>
+    <string name="download310_back">Back</string>
+    <string name="download310_clear">Delete group</string>
+    <string name="download310_hint">Tap a downloaded episode to play. Touch and hold to delete.</string>
+    <string name="download310_empty">No downloads yet\nChoose Download on a title to save episodes.</string>
+    <string name="download310_play">Play</string>
+    <string name="download310_retry_group">Retry failed (%1$d)</string>
+    <string name="download310_delete_episode">Delete the download and task for “%1$s”?</string>
+    <string name="download310_pause_request">Pause requested</string>
+    <string name="download310_none">No downloaded episodes are ready to play.</string>
+    <string name="download310_unavailable">Episode unavailable. Check storage or download it again.</string>
+    <string name="download310_failed">Download failed. Try again.</string>
+    <string name="download310_missing">Downloaded file missing. Try again.</string>
+    <string name="download310_unsupported">This video cannot be downloaded.</string>
+    <string name="download310_incomplete">Download incomplete. Try again.</string>
+    <string name="download310_segments_failed">A segment failed to download. Try again.</string>
+    <string name="download310_network_failed">Download failed. Check your connection or try another source.</string>
+    <string name="download310_waiting">Waiting…</string>
+    <string name="download310_interrupted">Download interrupted. Retrying soon.</string>
+    <string name="download310_pause">Pause</string>
+    <string name="download310_resolving">Finding the video…</string>
+    <string name="download310_merging">Merging video…</string>
+    <string name="download310_segments">Segment %1$d of %2$d · %3$s downloaded</string>
+    <string name="download310_bytes">%1$s downloaded</string>
+    <string name="download310_downloading">Downloading…</string>
+    <string name="download310_progress">Paused at %1$d%%</string>
+    <string name="download310_resume">Resume</string>
+    <string name="download310_retry">Retry</string>
+    <string name="download310_storage">Storage unavailable. Check your storage device.</string>
+    <string name="download310_done">Downloaded · %1$s</string>
+    <string name="download310_hls">Downloaded · %1$s (segments)</string>
+    <plurals name="download310_requeued">
+        <item quantity="one">Queued %1$d failed episode again</item>
+        <item quantity="other">Queued %1$d failed episodes again</item>
+    </plurals>
+</resources>

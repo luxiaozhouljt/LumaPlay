@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download310_title">我的缓存</string>
+    <string name="download310_back">返回</string>
+    <string name="download310_clear">删除整组</string>
+    <string name="download310_hint">点击已缓存的剧集播放，长按单集可删除</string>
+    <string name="download310_empty">暂无缓存\n到视频详情页点击“下载”按钮即可缓存剧集</string>
+    <string name="download310_play">播放</string>
+    <string name="download310_retry_group">重试失败(%1$d)</string>
+    <string name="download310_delete_episode">删除《%1$s》这一集的缓存及下载任务？</string>
+    <string name="download310_pause_request">已请求暂停</string>
+    <string name="download310_none">还没有可播放的缓存剧集</string>
+    <string name="download310_unavailable">该集缓存不可用，请检查存储设备或重试下载</string>
+    <string name="download310_failed">缓存失败，请重试</string>
+    <string name="download310_missing">缓存文件缺失，请重试</string>
+    <string name="download310_unsupported">该视频暂不支持缓存</string>
+    <string name="download310_incomplete">下载不完整，请重试</string>
+    <string name="download310_segments_failed">分片下载失败，请重试</string>
+    <string name="download310_network_failed">缓存失败，请检查网络或切换片源</string>
+    <string name="download310_waiting">等待中…</string>
+    <string name="download310_interrupted">下载中断，稍后自动重试</string>
+    <string name="download310_pause">暂停</string>
+    <string name="download310_resolving">正在解析播放地址…</string>
+    <string name="download310_merging">正在合成视频…</string>
+    <string name="download310_segments">分片 %1$d/%2$d · 已下载 %3$s</string>
+    <string name="download310_bytes">已下载 %1$s</string>
+    <string name="download310_downloading">正在下载…</string>
+    <string name="download310_progress">已暂停 %1$d%%</string>
+    <string name="download310_resume">继续</string>
+    <string name="download310_retry">重试</string>
+    <string name="download310_storage">存储暂不可用，请检查存储设备</string>
+    <string name="download310_done">已缓存 · %1$s</string>
+    <string name="download310_hls">已缓存 · %1$s (分片模式)</string>
+    <plurals name="download310_requeued">
+        <item quantity="other">已重新排队 %1$d 个失败集</item>
+    </plurals>
+</resources>

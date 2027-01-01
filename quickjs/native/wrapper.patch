@@ -1,0 +1,200 @@
+--- a/native/cpp/quickjs_wrapper.h
++++ b/native/cpp/quickjs_wrapper.h
+@@ -14,7 +14,8 @@
+ using namespace std;
+
+-#include "../quickjs/quickjs.h"
++#include <quickjs/quickjs.h>
++extern "C" void JS_DumpObjects(JSRuntime *);
+ #include <jni.h>
+ #include <map>
+
+ class QuickJSWrapper {
+@@ -83,9 +83,10 @@
+     // JS --> bytecode
+     jbyteArray compile(JNIEnv*, jstring, jstring, jboolean) const;
+     // bytecode --> result
+-    jobject execute(JNIEnv*, jobject, jbyteArray);
++    jobject execute(JNIEnv*, jobject, jbyteArray, jstring, jstring);
++    jobject runCompiled(JNIEnv*, jobject, JSValue, jstring, jstring);
+
+-    jobject evaluateModule(JNIEnv *env, jobject thiz, jstring script, jstring file_name);
++    jobject evaluateModule(JNIEnv *env, jobject thiz, jstring script, jstring file_name, jstring export_name);
+ };
+
+ #endif //QUICKJS_TEST_CONTEXT_WRAPPER_H
+--- a/native/cpp/quickjs_context_jni.cpp
++++ b/native/cpp/quickjs_context_jni.cpp
+@@ -13,7 +13,7 @@
+ extern "C"
+ JNIEXPORT jobject JNICALL
+ Java_com_whl_quickjs_wrapper_QuickJSContext_evaluate(JNIEnv *env, jobject thiz, jlong context, jstring script,
+-                                                     jstring file_name) {
++                                                     jstring file_name, jstring export_name, jboolean is_module) {
+     if (script == nullptr) {
+         env->ThrowNew(env->FindClass("java/lang/NullPointerException"), "Script cannot be null");
+         return nullptr;
+@@ -25,6 +25,7 @@
+     }
+
+     auto wrapper = reinterpret_cast<QuickJSWrapper*>(context);
++    if (is_module) return wrapper->evaluateModule(env, thiz, script, file_name, export_name);
+     return wrapper->evaluate(env, thiz, script, file_name);
+ }
+
+@@ -145,25 +146,9 @@
+ }extern "C"
+ JNIEXPORT jobject JNICALL
+ Java_com_whl_quickjs_wrapper_QuickJSContext_execute(JNIEnv *env, jobject thiz, jlong context,
+-                                                    jbyteArray bytecode) {
+-    auto wrapper = reinterpret_cast<QuickJSWrapper*>(context);
+-    return wrapper->execute(env, thiz, bytecode);
+-}extern "C"
+-JNIEXPORT jobject JNICALL
+-Java_com_whl_quickjs_wrapper_QuickJSContext_evaluateModule(JNIEnv *env, jobject thiz, jlong context,
+-                                                           jstring script, jstring file_name) {
+-    if (script == nullptr) {
+-        env->ThrowNew(env->FindClass("java/lang/NullPointerException"), "Script cannot be null");
+-        return nullptr;
+-    }
+-
+-    if (file_name == nullptr) {
+-        env->ThrowNew(env->FindClass("java/lang/NullPointerException"), "File name cannot be null");
+-        return nullptr;
+-    }
+-
+-    auto wrapper = reinterpret_cast<QuickJSWrapper*>(context);
+-    return wrapper->evaluateModule(env, thiz, script, file_name);
++                                                    jbyteArray bytecode, jstring file_name, jstring export_name) {
++    auto wrapper = reinterpret_cast<QuickJSWrapper*>(context);
++    return wrapper->execute(env, thiz, bytecode, file_name, export_name);
+ }extern "C"
+ JNIEXPORT void JNICALL
+ Java_com_whl_quickjs_wrapper_QuickJSContext_set(JNIEnv *env, jobject thiz, jlong context,
+--- a/native/cpp/quickjs_wrapper.cpp
++++ b/native/cpp/quickjs_wrapper.cpp
+@@ -3,5 +3,5 @@
+ //
+ #include "quickjs_wrapper.h"
+-#include "../quickjs/cutils.h"
++#include <quickjs/cutils.h>
+ #include <cstring>
+ #include <cmath>
+@@ -114,6 +114,7 @@
+     auto wrapper = reinterpret_cast<const QuickJSWrapper*>(JS_GetRuntimeOpaque(rt));
+     if (wrapper) {
+         int *callbackId = (int *)(JS_GetOpaque2(wrapper->context, val, js_func_callback_class_id));
++        if (!callbackId) return;
+         wrapper->removeCallFunction(*callbackId);
+         delete callbackId;
+     }
+@@ -161,8 +162,12 @@
+         return nullptr;
+     }
+
+-    // todo 这里作为返回值，没有调用 ReleaseStringUTFChars，quickjs.c 里面会对 char* 进行释放，需要 check 下是否有释放？
+-    return (char *) env->GetStringUTFChars((jstring) result, nullptr);
++    // QuickJS frees the normalized name with js_free, not ReleaseStringUTFChars.
++    const auto name = env->GetStringUTFChars((jstring) result, nullptr);
++    if (!name) return nullptr;
++    char *copy = js_strdup(ctx, name);
++    env->ReleaseStringUTFChars((jstring) result, name);
++    return copy;
+ }
+
+ static JSModuleDef *
+@@ -221,6 +226,8 @@
+         int scriptLen = env->GetStringUTFLength((jstring) result);
+         JSValue func_val = JS_Eval(ctx, script, scriptLen, module_name,
+                                    JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
++        env->ReleaseStringUTFChars((jstring) result, script);
++        if (JS_IsException(func_val)) return nullptr;
+         void *m = JS_VALUE_GET_PTR(func_val);
+         JS_FreeValue(ctx, func_val);
+         return (JSModuleDef *) m;
+@@ -444,7 +451,6 @@
+
+     JS_SetRuntimeOpaque(runtime, this);
+     initJSFuncCallback(context);
+-    initFormatObject(context);
+     initPolyfillDate(context);
+
+     objectClass = (jclass)(jniEnv->NewGlobalRef(jniEnv->FindClass("java/lang/Object")));
+@@ -925,61 +931,33 @@
+     return result;
+ }
+
+-jobject QuickJSWrapper::execute(JNIEnv *env, jobject thiz, jbyteArray byteCode) {
++jobject QuickJSWrapper::execute(JNIEnv *env, jobject thiz, jbyteArray byteCode,
++                                jstring file_name, jstring export_name) {
++    if (!byteCode) {
++        throwJSException(env, "bytecode can not be null");
++        return nullptr;
++    }
+     const auto buffer = env->GetByteArrayElements(byteCode, nullptr);
++    if (!buffer) return nullptr;
+     const auto bufferLength = env->GetArrayLength(byteCode);
+     const auto flags = JS_READ_OBJ_BYTECODE | JS_READ_OBJ_REFERENCE;
+     auto obj = JS_ReadObject(context, reinterpret_cast<const uint8_t*>(buffer), bufferLength, flags);
+     env->ReleaseByteArrayElements(byteCode, buffer, JNI_ABORT);
+
+-    if (JS_IsException(obj)) {
+-        throwJSException(env, context);
+-        return nullptr;
+-    }
+-
+-    if (JS_ResolveModule(context, obj)) {
+-        // TODO throwJsExceptionFmt(env, this, "Failed to resolve JS module");
+-        return nullptr;
+-    }
+-
+-    auto val = JS_EvalFunction(context, obj);
+-
+-    if (!executePendingJobLoop(env, runtime, context)) {
+-        JS_FreeValue(context, val);
+-        return nullptr;
+-    }
+-
+-    jobject result;
+-    if (!JS_IsException(val)) {
+-        result = toJavaObject(env, thiz, obj, val);
+-    } else {
+-        result = nullptr;
+-        throwJSException(env, context);
+-    }
+-
+-    return result;
++    return runCompiled(env, thiz, obj, file_name, export_name);
+ }
+
+ jobject
+-QuickJSWrapper::evaluateModule(JNIEnv *env, jobject thiz, jstring script, jstring file_name) {
++QuickJSWrapper::evaluateModule(JNIEnv *env, jobject thiz, jstring script, jstring file_name,
++                               jstring export_name) {
+     const char *c_script = env->GetStringUTFChars(script, JNI_FALSE);
+     const char *c_file_name = env->GetStringUTFChars(file_name, JNI_FALSE);
+
+-    JSValue result = JS_Eval(context, c_script, strlen(c_script), c_file_name, JS_EVAL_TYPE_MODULE);
++    JSValue result = JS_Eval(context, c_script, strlen(c_script), c_file_name,
++                             JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
+     env->ReleaseStringUTFChars(script, c_script);
+     env->ReleaseStringUTFChars(file_name, c_file_name);
+-    if (JS_IsException(result)) {
+-        throwJSException(env, context);
+-        return nullptr;
+-    }
+-
+-    if (!executePendingJobLoop(env, runtime, context)) {
+-        JS_FreeValue(context, result);
+-        return nullptr;
+-    }
+-
+-    JSValue global = JS_GetGlobalObject(context);
+-    jobject jsObj = toJavaObject(env, thiz, global, result);
+-    JS_FreeValue(context, global);
+-    return jsObj;
+-}
++    return runCompiled(env, thiz, result, nullptr, export_name);
++}
++
++#include "lumaplay.inc"

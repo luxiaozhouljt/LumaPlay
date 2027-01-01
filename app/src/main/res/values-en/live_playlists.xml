@@ -1,0 +1,27 @@
+<resources>
+    <string name="live_start">Add live channels</string>
+    <string name="live_explain">Bring your own channel list as a file or URL. Use M3U, M3U8, TXT or JSON up to 8 MB.</string>
+    <string name="live_file_action">Import playlist file</string>
+    <string name="live_url_action">Enter playlist URL</string>
+    <string name="live_url_field">Playlist URL</string>
+    <string name="live_url_invalid">Enter a full HTTP or HTTPS URL</string>
+    <string name="live_add_action">Add</string>
+    <string name="live_cancel_action">Cancel</string>
+    <string name="live_loading">Checking playlist…</string>
+    <string name="live_fail_title">Could not load playlist</string>
+    <string name="live_bad_data">No playable channels found. Check the format or choose another playlist.</string>
+    <string name="live_fail_io">Check the connection, playlist URL or file and try again.</string>
+    <string name="live_fail_size">This playlist is over 8 MB. Choose a smaller file.</string>
+    <string name="live_fail_save">Could not save your settings. Check available storage and try again.</string>
+    <string name="live_try_again">Retry</string>
+    <string name="live_pick_channel">Choose a channel below</string>
+    <string name="live_source_position">Source %1$d / %2$d</string>
+    <string name="live_failed_lines">No source is available for this channel</string>
+    <string name="live_prev_source">Previous source</string>
+    <string name="live_next_source">Next source</string>
+    <string name="live_cast_action">Cast</string>
+    <string name="live_settings_action">Playback settings</string>
+    <string name="live_switching">Trying another source…</string>
+    <string name="live_back_to_channel">Show current channel</string>
+    <string name="live_large_note">Only use playlists you trust.</string>
+</resources>

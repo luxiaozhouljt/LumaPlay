@@ -1,0 +1,955 @@
+package com.github.tvbox.osc.viewmodel;
+
+import android.text.TextUtils;
+
+import android.util.Base64;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.ViewModel;
+
+import com.blankj.utilcode.util.ToastUtils;
+import com.github.catvod.crawler.Spider;
+import com.github.tvbox.osc.api.ApiConfig;
+import com.github.tvbox.osc.base.App;
+import com.github.tvbox.osc.bean.AbsJson;
+import com.github.tvbox.osc.bean.AbsSortJson;
+import com.github.tvbox.osc.bean.AbsSortXml;
+import com.github.tvbox.osc.bean.AbsXml;
+import com.github.tvbox.osc.bean.Movie;
+import com.github.tvbox.osc.bean.MovieSort;
+import com.github.tvbox.osc.bean.SourceBean;
+import com.github.tvbox.osc.util.DefaultConfig;
+import com.github.tvbox.osc.util.HawkConfig;
+import com.github.tvbox.osc.util.HeavyTaskUtil;
+import com.github.tvbox.osc.util.LOG;
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.google.gson.reflect.TypeToken;
+import com.lzy.okgo.OkGo;
+import com.lzy.okgo.callback.AbsCallback;
+import com.lzy.okgo.model.Response;
+import com.orhanobut.hawk.Hawk;
+import com.thoughtworks.xstream.XStream;
+import com.thoughtworks.xstream.io.xml.DomDriver;
+
+import org.json.JSONObject;
+
+import java.io.UnsupportedEncodingException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+/**
+ * @author pj567
+ * @date :2020/12/18
+ * @description:
+ */
+public class SourceViewModel extends ViewModel {
+    public static class CategoryListResponse {
+        public final String categoryId;
+        public final int page;
+        public final int requestToken;
+        public final AbsXml data;
+
+        public CategoryListResponse(String categoryId, int page, int requestToken, AbsXml data) {
+            this.categoryId = categoryId;
+            this.page = page;
+            this.requestToken = requestToken;
+            this.data = data;
+        }
+    }
+
+    public MutableLiveData<AbsXml> listResult;
+    public MutableLiveData<CategoryListResponse> taggedListResult;
+
+    public SourceViewModel() {
+        listResult = new MutableLiveData<>();
+        taggedListResult = new MutableLiveData<>();
+    }
+
+    public static final ExecutorService spThreadPool = Executors.newSingleThreadExecutor();
+    private static final ExecutorService searchSpiderPool = Executors.newFixedThreadPool(8, r -> {
+        Thread t = new Thread(r, "tvbox-search-spider");
+        t.setDaemon(true);
+        return t;
+    });
+
+    // 每次加载独立投递首页和补充推荐，避免同一站点的旧结果覆盖新请求。
+    public static final class HomeRequest extends MutableLiveData<AbsSortXml> {
+        private volatile boolean cancelled;
+
+        public void cancel() {
+            cancelled = true;
+            OkGo.getInstance().cancelTag(this);
+        }
+    }
+
+    public HomeRequest getSort(SourceBean sourceBean) {
+        HomeRequest request = new HomeRequest();
+        HeavyTaskUtil.executeNewTask(() -> loadSort(sourceBean, request));
+        return request;
+    }
+
+    private void loadSort(SourceBean sourceBean, HomeRequest sortResult) {
+        if (sortResult.cancelled) return;
+        if (sourceBean == null || sourceBean.getKey() == null) {
+            sortResult.postValue(null);
+            return;
+        }
+        int type = sourceBean.getType();
+        if (type == 3) {
+            Runnable waitResponse = new Runnable() {
+                @Override
+                public void run() {
+                    if (sortResult.cancelled) return;
+                    ExecutorService executor = Executors.newSingleThreadExecutor();
+                    Future<String> future = executor.submit(new Callable<String>() {
+                        @Override
+                        public String call() throws Exception {
+                            Spider sp = ApiConfig.get().getCSP(sourceBean);
+                            return sp.homeContent(true);
+                        }
+                    });
+                    String sortJson = null;
+                    try {
+                        sortJson = future.get(15, TimeUnit.SECONDS);
+                    } catch (TimeoutException e) {
+                        e.printStackTrace();
+                        future.cancel(true);
+                    } catch (InterruptedException | ExecutionException e) {
+                        e.printStackTrace();
+                    } finally {
+                        if (sortJson != null) {
+                            AbsSortXml sortXml = sortJson(sortResult, sortJson);
+                            if (sortXml != null && Hawk.get(HawkConfig.HOME_REC, 1) != 2) {
+                                AbsXml absXml = json(null, sortJson, sourceBean.getKey());
+                                if (absXml != null && absXml.movie != null && absXml.movie.videoList != null && absXml.movie.videoList.size() > 0) {
+                                    sortXml.videoList = absXml.movie.videoList;
+                                    sortResult.postValue(sortXml);
+                                } else {
+                                    getHomeRecList(sourceBean, null, sortResult, new HomeRecCallback() {
+                                        @Override
+                                        public void done(List<Movie.Video> videos) {
+                                            sortXml.videoList = videos;
+                                            sortResult.postValue(sortXml);
+                                        }
+                                    });
+                                }
+                            } else {
+                                sortResult.postValue(sortXml);
+                            }
+                        } else {
+                            sortResult.postValue(null);
+                        }
+                        try {
+                            executor.shutdown();
+                        } catch (Throwable th) {
+                            th.printStackTrace();
+                        }
+                    }
+                }
+            };
+            spThreadPool.execute(waitResponse);
+        } else if (type == 0 || type == 1) {
+            OkGo.<String>get(sourceBean.getApi())
+                    .tag(sortResult)
+                    .execute(new AbsCallback<String>() {
+                        @Override
+                        public String convertResponse(okhttp3.Response response) throws Throwable {
+                            if (response.body() != null) {
+                                return response.body().string();
+                            } else {
+                                throw new IllegalStateException("网络请求错误");
+                            }
+                        }
+
+                        @Override
+                        public void onSuccess(Response<String> response) {
+                            if (sortResult.cancelled) return;
+                            AbsSortXml sortXml = null;
+                            if (type == 0) {
+                                String xml = response.body();
+                                sortXml = sortXml(sortResult, xml);
+                            } else if (type == 1) {
+                                String json = response.body();
+                                sortXml = sortJson(sortResult, json);
+                            }
+                            if (sortXml != null && Hawk.get(HawkConfig.HOME_REC, 1) != 2 && sortXml.list != null && sortXml.list.videoList != null && sortXml.list.videoList.size() > 0) {
+                                ArrayList<String> ids = new ArrayList<>();
+                                for (Movie.Video vod : sortXml.list.videoList) {
+                                    ids.add(vod.id);
+                                }
+                                AbsSortXml finalSortXml = sortXml;
+                                getHomeRecList(sourceBean, ids, sortResult, new HomeRecCallback() {
+                                    @Override
+                                    public void done(List<Movie.Video> videos) {
+                                        finalSortXml.videoList = videos;
+                                        sortResult.postValue(finalSortXml);
+                                    }
+                                });
+                            } else {
+                                sortResult.postValue(sortXml);
+                            }
+                        }
+
+                        @Override
+                        public void onError(Response<String> response) {
+                            super.onError(response);
+                            sortResult.postValue(null);
+                        }
+                    });
+        }else if (type == 4) {
+            OkGo.<String>get(sourceBean.getApi())
+                .tag(sortResult)
+                .params("filter", "true")
+                .execute(new AbsCallback<String>() {
+                    @Override
+                    public String convertResponse(okhttp3.Response response) throws Throwable {
+                        if (response.body() != null) {
+                            return response.body().string();
+                        } else {
+                            throw new IllegalStateException("网络请求错误");
+                        }
+                    }
+
+                    @Override
+                    public void onSuccess(Response<String> response) {
+                        if (sortResult.cancelled) return;
+                        String sortJson  = response.body();
+                        if (sortJson != null) {
+                            AbsSortXml sortXml = sortJson(sortResult, sortJson);
+                            if (sortXml != null && Hawk.get(HawkConfig.HOME_REC, 1) != 2) {
+                                AbsXml absXml = json(null, sortJson, sourceBean.getKey());
+                                if (absXml != null && absXml.movie != null && absXml.movie.videoList != null && absXml.movie.videoList.size() > 0) {
+                                    sortXml.videoList = absXml.movie.videoList;
+                                    sortResult.postValue(sortXml);
+                                } else {
+                                    getHomeRecList(sourceBean, null, sortResult, new HomeRecCallback() {
+                                        @Override
+                                        public void done(List<Movie.Video> videos) {
+                                            sortXml.videoList = videos;
+                                            sortResult.postValue(sortXml);
+                                        }
+                                    });
+                                }
+                            } else {
+                                sortResult.postValue(sortXml);
+                            }
+                        } else {
+                            sortResult.postValue(null);
+                        }
+                    }
+
+                    @Override
+                    public void onError(Response<String> response) {
+                        super.onError(response);
+                        sortResult.postValue(null);
+                    }
+                });
+        } else {
+            sortResult.postValue(null);
+        }
+    }
+    // categoryContent
+    public void getList(MovieSort.SortData sortData, int page) {
+        SourceBean homeSourceBean = ApiConfig.get().getHomeSourceBean();
+        if (homeSourceBean == null) {
+            listResult.postValue(null);
+            return;
+        }
+        int type = homeSourceBean.getType();
+        if (type == 3) {
+            SpiderTask.run(() -> {
+                Spider sp = ApiConfig.get().getCSP(homeSourceBean);
+                return json(null, sp.categoryContent(sortData.id, page + "", true, sortData.filterSelect), homeSourceBean.getKey());
+            }, listResult::postValue);
+        } else if (type == 0 || type == 1) {
+            OkGo.<String>get(homeSourceBean.getApi())
+                    .tag(homeSourceBean.getApi())
+                    .params("ac", type == 0 ? "videolist" : "detail")
+                    .params("t", sortData.id)
+                    .params("pg", page)
+                    .params(sortData.filterSelect)
+                    .params("f", (sortData.filterSelect == null || sortData.filterSelect.size() <= 0) ? "" : new JSONObject(sortData.filterSelect).toString())
+                    .execute(new AbsCallback<String>() {
+
+                        @Override
+                        public String convertResponse(okhttp3.Response response) throws Throwable {
+                            if (response.body() != null) {
+                                return response.body().string();
+                            } else {
+                                throw new IllegalStateException("网络请求错误");
+                            }
+                        }
+
+                        @Override
+                        public void onSuccess(Response<String> response) {
+                            if (type == 0) {
+                                String xml = response.body();
+                                xml(listResult, xml, homeSourceBean.getKey());
+                            } else {
+                                String json = response.body();
+                                json(listResult, json, homeSourceBean.getKey());
+                            }
+                        }
+
+                        @Override
+                        public void onError(Response<String> response) {
+                            super.onError(response);
+                            listResult.postValue(null);
+                        }
+                    });
+        }else if (type == 4) {
+            String ext= "";
+            if (sortData.filterSelect != null && sortData.filterSelect.size() > 0) {
+                try {
+                    String selectExt = new JSONObject(sortData.filterSelect).toString();
+                    ext = Base64.encodeToString(selectExt.getBytes("UTF-8"), Base64.DEFAULT |  Base64.NO_WRAP);
+                    LOG.i(ext);
+                } catch (UnsupportedEncodingException e) {
+                    e.printStackTrace();
+                }
+            }else {
+                ext = Base64.encodeToString("{}".getBytes(), Base64.DEFAULT |  Base64.NO_WRAP);
+            }
+            OkGo.<String>get(homeSourceBean.getApi())
+                .tag(homeSourceBean.getApi())
+                .params("ac", "detail")
+                .params("filter", "true")
+                .params("t", sortData.id)
+                .params("pg", page)
+                .params("ext", ext)
+                .execute(new AbsCallback<String>() {
+                    @Override
+                    public String convertResponse(okhttp3.Response response) throws Throwable {
+                        if (response.body() != null) {
+                            return response.body().string();
+                        } else {
+                            throw new IllegalStateException("网络请求错误");
+                        }
+                    }
+
+                    @Override
+                    public void onSuccess(Response<String> response) {
+                        String json = response.body();
+                        LOG.i(json);
+                        json(listResult, json, homeSourceBean.getKey());
+                    }
+
+                    @Override
+                    public void onError(Response<String> response) {
+                        super.onError(response);
+                        listResult.postValue(null);
+                    }
+                });
+        } else {
+            listResult.postValue(null);
+        }
+    }
+
+    /**
+     * 带分类 ID 与请求序号标记的列表加载，彻底消除快速切换分类时的串数据竞态
+     */
+    public void getListForCategory(MovieSort.SortData sortData, int page, int requestToken) {
+        if (sortData == null) return;
+        final String catId = sortData.id == null ? "" : sortData.id;
+        final HashMap<String, String> filtersCopy = sortData.filterSelect != null
+                ? new HashMap<>(sortData.filterSelect)
+                : new HashMap<>();
+        SourceBean homeSourceBean = ApiConfig.get().getHomeSourceBean();
+        if (homeSourceBean == null) {
+            taggedListResult.postValue(new CategoryListResponse(catId, page, requestToken, null));
+            return;
+        }
+        int type = homeSourceBean.getType();
+        if (type == 3) {
+            SpiderTask.run(() -> {
+                Spider sp = ApiConfig.get().getCSP(homeSourceBean);
+                String raw = sp.categoryContent(catId, page + "", true, filtersCopy);
+                return json(null, raw, homeSourceBean.getKey());
+            }, parsed -> taggedListResult.postValue(new CategoryListResponse(catId, page, requestToken, parsed)));
+        } else if (type == 0 || type == 1) {
+            OkGo.getInstance().cancelTag("home_cat_list");
+            OkGo.<String>get(homeSourceBean.getApi())
+                    .tag("home_cat_list")
+                    .params("ac", type == 0 ? "videolist" : "detail")
+                    .params("t", catId)
+                    .params("pg", page)
+                    .params(filtersCopy)
+                    .params("f", filtersCopy.isEmpty() ? "" : new JSONObject(filtersCopy).toString())
+                    .execute(new AbsCallback<String>() {
+                        @Override
+                        public String convertResponse(okhttp3.Response response) throws Throwable {
+                            if (response.body() != null) {
+                                return response.body().string();
+                            } else {
+                                throw new IllegalStateException("网络请求错误");
+                            }
+                        }
+
+                        @Override
+                        public void onSuccess(Response<String> response) {
+                            AbsXml parsed = type == 0
+                                    ? xml(null, response.body(), homeSourceBean.getKey())
+                                    : json(null, response.body(), homeSourceBean.getKey());
+                            taggedListResult.postValue(new CategoryListResponse(catId, page, requestToken, parsed));
+                        }
+
+                        @Override
+                        public void onError(Response<String> response) {
+                            super.onError(response);
+                            taggedListResult.postValue(new CategoryListResponse(catId, page, requestToken, null));
+                        }
+                    });
+        } else if (type == 4) {
+            OkGo.getInstance().cancelTag("home_cat_list");
+            String ext = "";
+            if (!filtersCopy.isEmpty()) {
+                try {
+                    String selectExt = new JSONObject(filtersCopy).toString();
+                    ext = Base64.encodeToString(selectExt.getBytes("UTF-8"), Base64.DEFAULT | Base64.NO_WRAP);
+                } catch (UnsupportedEncodingException e) {
+                    e.printStackTrace();
+                }
+            } else {
+                ext = Base64.encodeToString("{}".getBytes(), Base64.DEFAULT | Base64.NO_WRAP);
+            }
+            OkGo.<String>get(homeSourceBean.getApi())
+                    .tag("home_cat_list")
+                    .params("ac", "detail")
+                    .params("filter", "true")
+                    .params("t", catId)
+                    .params("pg", page)
+                    .params("ext", ext)
+                    .execute(new AbsCallback<String>() {
+                        @Override
+                        public String convertResponse(okhttp3.Response response) throws Throwable {
+                            if (response.body() != null) {
+                                return response.body().string();
+                            } else {
+                                throw new IllegalStateException("网络请求错误");
+                            }
+                        }
+
+                        @Override
+                        public void onSuccess(Response<String> response) {
+                            AbsXml parsed = json(null, response.body(), homeSourceBean.getKey());
+                            taggedListResult.postValue(new CategoryListResponse(catId, page, requestToken, parsed));
+                        }
+
+                        @Override
+                        public void onError(Response<String> response) {
+                            super.onError(response);
+                            taggedListResult.postValue(new CategoryListResponse(catId, page, requestToken, null));
+                        }
+                    });
+        } else {
+            taggedListResult.postValue(new CategoryListResponse(catId, page, requestToken, null));
+        }
+    }
+
+    interface HomeRecCallback {
+        void done(List<Movie.Video> videos);
+    }
+//    homeVideoContent
+    private void getHomeRecList(SourceBean sourceBean, ArrayList<String> ids, HomeRequest request, HomeRecCallback callback) {
+        if (request.cancelled) return;
+        int type = sourceBean.getType();
+        if (type == 3) {
+            Runnable waitResponse = new Runnable() {
+                @Override
+                public void run() {
+                    if (request.cancelled) return;
+                    ExecutorService executor = Executors.newSingleThreadExecutor();
+                    Future<String> future = executor.submit(new Callable<String>() {
+                        @Override
+                        public String call() throws Exception {
+                            Spider sp = ApiConfig.get().getCSP(sourceBean);
+                            return sp.homeVideoContent();
+                        }
+                    });
+                    String sortJson = null;
+                    try {
+                        sortJson = future.get(15, TimeUnit.SECONDS);
+                    } catch (TimeoutException e) {
+                        e.printStackTrace();
+                        future.cancel(true);
+                    } catch (InterruptedException | ExecutionException e) {
+                        e.printStackTrace();
+                    } finally {
+                        if (sortJson != null) {
+                            AbsXml absXml = json(null, sortJson, sourceBean.getKey());
+                            if (absXml != null && absXml.movie != null && absXml.movie.videoList != null) {
+                                callback.done(absXml.movie.videoList);
+                            } else {
+                                callback.done(null);
+                            }
+                        } else {
+                            callback.done(null);
+                        }
+                        try {
+                            executor.shutdown();
+                        } catch (Throwable th) {
+                            th.printStackTrace();
+                        }
+                    }
+                }
+            };
+            spThreadPool.execute(waitResponse);
+        } else if (type == 0 || type == 1) {
+            OkGo.<String>get(sourceBean.getApi())
+                    .tag(request)
+                    .params("ac", sourceBean.getType() == 0 ? "videolist" : "detail")
+                    .params("ids", TextUtils.join(",", ids))
+                    .execute(new AbsCallback<String>() {
+
+                        @Override
+                        public String convertResponse(okhttp3.Response response) throws Throwable {
+                            if (response.body() != null) {
+                                return response.body().string();
+                            } else {
+                                throw new IllegalStateException("网络请求错误");
+                            }
+                        }
+
+                        @Override
+                        public void onSuccess(Response<String> response) {
+                            AbsXml absXml;
+                            if (sourceBean.getType() == 0) {
+                                String xml = response.body();
+                                absXml = xml(null, xml, sourceBean.getKey());
+                            } else {
+                                String json = response.body();
+                                absXml = json(null, json, sourceBean.getKey());
+                            }
+                            if (absXml != null && absXml.movie != null && absXml.movie.videoList != null) {
+                                callback.done(absXml.movie.videoList);
+                            } else {
+                                callback.done(null);
+                            }
+                        }
+
+                        @Override
+                        public void onError(Response<String> response) {
+                            super.onError(response);
+                            callback.done(null);
+                        }
+                    });
+        } else {
+            callback.done(null);
+        }
+    }
+    // detailContent
+    public LiveData<AbsXml> getDetail(String sourceKey, String id) {
+        MutableLiveData<AbsXml> detailResult = new MutableLiveData<>();
+        SourceBean sourceBean = ApiConfig.get().getSource(sourceKey);
+        if (sourceBean == null) {
+            detailResult.postValue(null);
+            return detailResult;
+        }
+        int type = sourceBean.getType();
+        if (type == 3) {
+            SpiderTask.run(() -> {
+                Spider sp = ApiConfig.get().getCSP(sourceBean);
+                List<String> ids = new ArrayList<>();
+                ids.add(id);
+                return json(null, sp.detailContent(ids), sourceBean.getKey());
+            }, detailResult::postValue);
+        } else if (type == 0 || type == 1|| type == 4) {
+            OkGo.<String>get(sourceBean.getApi())
+                    .tag(detailResult)
+                    .params("ac", type == 0 ? "videolist" : "detail")
+                    .params("ids", id)
+                    .execute(new AbsCallback<String>() {
+
+                        @Override
+                        public String convertResponse(okhttp3.Response response) throws Throwable {
+                            if (response.body() != null) {
+                                return response.body().string();
+                            } else {
+                                throw new IllegalStateException("网络请求错误");
+                            }
+                        }
+
+                        @Override
+                        public void onSuccess(Response<String> response) {
+                            if (type == 0) {
+                                String xml = response.body();
+                                xml(detailResult, xml, sourceBean.getKey());
+                            } else {
+                                String json = response.body();
+                                LOG.i(json);
+                                json(detailResult, json, sourceBean.getKey());
+                            }
+                        }
+
+                        @Override
+                        public void onError(Response<String> response) {
+                            super.onError(response);
+                            detailResult.postValue(null);
+                        }
+                    });
+        } else {
+            detailResult.postValue(null);
+        }
+        return detailResult;
+    }
+
+    public interface SearchCallback {
+        void onResult(AbsXml data);
+    }
+
+    // 普通搜索的成功、空结果和错误都只回传给发起该请求的搜索轮次。
+    public void getSearch(String sourceKey, String wd, Object requestTag, SearchCallback callback) {
+        search(sourceKey, wd, requestTag, false, callback);
+    }
+
+    public void getQuickSearch(String sourceKey, String wd, Object requestTag, SearchCallback callback) {
+        search(sourceKey, wd, requestTag, true, callback);
+    }
+
+    private void search(String sourceKey, String wd, Object requestTag, boolean quick, SearchCallback callback) {
+        SourceBean sourceBean = ApiConfig.get().getSource(sourceKey);
+        if (sourceBean == null) {
+            callback.onResult(null);
+            return;
+        }
+        int type = sourceBean.getType();
+        if (type == 3) {
+            Future<String> future = null;
+            try {
+                future = searchSpiderPool.submit(() -> {
+                    Spider sp = ApiConfig.get().getCSP(sourceBean);
+                    return sp.searchContent(wd, quick);
+                });
+                String search = future.get(10, TimeUnit.SECONDS);
+                callback.onResult(TextUtils.isEmpty(search) ? null : json(null, search, sourceKey));
+            } catch (Throwable th) {
+                if (future != null) {
+                    future.cancel(true);
+                }
+                if (th instanceof InterruptedException) Thread.currentThread().interrupt();
+                else th.printStackTrace();
+                callback.onResult(null);
+            }
+        } else if (type == 0 || type == 1) {
+            OkGo.<String>get(sourceBean.getApi())
+                    .params("wd", wd)
+                    .params(type == 1 ? "ac" : null, type == 1 ? "detail" : null)
+                    .tag(requestTag)
+                    .execute(new AbsCallback<String>() {
+                        @Override
+                        public String convertResponse(okhttp3.Response response) throws Throwable {
+                            if (response.body() != null) {
+                                return response.body().string();
+                            } else {
+                                throw new IllegalStateException("网络请求错误");
+                            }
+                        }
+
+                        @Override
+                        public void onSuccess(Response<String> response) {
+                            callback.onResult(type == 0
+                                    ? xml(null, response.body(), sourceKey)
+                                    : json(null, response.body(), sourceKey));
+                        }
+
+                        @Override
+                        public void onError(Response<String> response) {
+                            super.onError(response);
+                            callback.onResult(null);
+                        }
+                    });
+        }else if (type == 4) {
+            OkGo.<String>get(sourceBean.getApi())
+                .params("wd", wd)
+                .params("ac" ,"detail")
+                .params("quick", Boolean.toString(quick))
+                .tag(requestTag)
+                .execute(new AbsCallback<String>() {
+                    @Override
+                    public String convertResponse(okhttp3.Response response) throws Throwable {
+                        if (response.body() != null) {
+                            return response.body().string();
+                        } else {
+                            throw new IllegalStateException("网络请求错误");
+                        }
+                    }
+
+                    @Override
+                    public void onSuccess(Response<String> response) {
+                        String json = response.body();
+                        LOG.i(json);
+                        callback.onResult(json(null, json, sourceKey));
+                    }
+
+                    @Override
+                    public void onError(Response<String> response) {
+                        super.onError(response);
+                        callback.onResult(null);
+                    }
+                });
+        } else {
+            callback.onResult(null);
+        }
+    }
+    // playerContent
+    public LiveData<JSONObject> getPlay(String sourceKey, String playFlag, String progressKey,
+                                        String url, String subtitleKey, Object requestTag) {
+        // 每次播放独立投递结果，避免旧请求的 postValue 覆盖尚未分发的新结果。
+        MutableLiveData<JSONObject> playResult = new MutableLiveData<>();
+        SourceBean sourceBean = ApiConfig.get().getSource(sourceKey);
+        if (sourceBean == null) {
+            playResult.postValue(null);
+            return playResult;
+        }
+        int type = sourceBean.getType();
+        if (type == 3) {
+            SpiderTask.run(() -> {
+                Spider sp = ApiConfig.get().getCSP(sourceBean);
+                JSONObject result = new JSONObject(sp.playerContent(playFlag, url, ApiConfig.get().getVipParseFlags()));
+                result.put("key", url);
+                result.put("proKey", progressKey);
+                result.put("subtKey", subtitleKey);
+                if (!result.has("flag")) result.put("flag", playFlag);
+                return result;
+            }, playResult::postValue);
+        } else if (type == 0 || type == 1) {
+            JSONObject result = new JSONObject();
+            try {
+                result.put("key", url);
+                String playUrl = sourceBean.getPlayerUrl().trim();
+                if (DefaultConfig.isVideoFormat(url) && playUrl.isEmpty()) {
+                    result.put("parse", 0);
+                    result.put("url", url);
+                } else {
+                    result.put("parse", 1);
+                    result.put("url", url);
+                }
+                result.put("proKey", progressKey);
+                result.put("subtKey", subtitleKey);
+                result.put("playUrl", playUrl);
+                result.put("flag", playFlag);
+                playResult.postValue(result);
+            } catch (Throwable th) {
+                th.printStackTrace();
+                playResult.postValue(null);
+            }
+        } else if (type == 4) {
+            OkGo.<String>get(sourceBean.getApi())
+                .params("play", url)
+                .params("flag" ,playFlag)
+                .tag(requestTag)
+                .execute(new AbsCallback<String>() {
+                    @Override
+                    public String convertResponse(okhttp3.Response response) throws Throwable {
+                        if (response.body() != null) {
+                            return response.body().string();
+                        } else {
+                            throw new IllegalStateException("网络请求错误");
+                        }
+                    }
+
+                    @Override
+                    public void onSuccess(Response<String> response) {
+                        String json = response.body();
+                        LOG.i(json);
+                        try {
+                            JSONObject result = new JSONObject(json);
+                            result.put("key", url);
+                            result.put("proKey", progressKey);
+                            result.put("subtKey", subtitleKey);
+                            if (!result.has("flag"))
+                                result.put("flag", playFlag);
+                            playResult.postValue(result);
+                        } catch (Throwable th) {
+                            th.printStackTrace();
+                            playResult.postValue(null);
+                        }
+                    }
+
+                    @Override
+                    public void onError(Response<String> response) {
+                        super.onError(response);
+                        playResult.postValue(null);
+                    }
+                });
+        }else {
+            playResult.postValue(null);
+        }
+        return playResult;
+    }
+
+    private MovieSort.SortFilter getSortFilter(JsonObject obj) {
+        String key = obj.get("key").getAsString();
+        String name = obj.get("name").getAsString();
+        JsonArray kv = obj.getAsJsonArray("value");
+        LinkedHashMap<String, String> values = new LinkedHashMap<>();
+        for (JsonElement ele : kv) {
+            JsonObject ele_obj = ele.getAsJsonObject();
+            String values_key=ele_obj.has("n")?ele_obj.get("n").getAsString():"";
+            String values_value=ele_obj.has("v")?ele_obj.get("v").getAsString():"";
+            values.put(values_key, values_value);
+        }
+        MovieSort.SortFilter filter = new MovieSort.SortFilter();
+        filter.key = key;
+        filter.name = name;
+        filter.values = values;
+        return filter;
+    }
+
+    private AbsSortXml sortJson(MutableLiveData<AbsSortXml> result, String json) {
+        try {
+            JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
+            AbsSortJson sortJson = new Gson().fromJson(obj, new TypeToken<AbsSortJson>() {
+            }.getType());
+            AbsSortXml data = sortJson.toAbsSortXml();
+            try {
+                if (obj.has("filters")) {
+                    LinkedHashMap<String, ArrayList<MovieSort.SortFilter>> sortFilters = new LinkedHashMap<>();
+                    JsonObject filters = obj.getAsJsonObject("filters");
+                    for (String key : filters.keySet()) {
+                        ArrayList<MovieSort.SortFilter> sortFilter = new ArrayList<>();
+                        JsonElement one = filters.get(key);
+                        if (one.isJsonObject()) {
+                            sortFilter.add(getSortFilter(one.getAsJsonObject()));
+                        } else {
+                            for (JsonElement ele : one.getAsJsonArray()) {
+                                sortFilter.add(getSortFilter(ele.getAsJsonObject()));
+                            }
+                        }
+                        sortFilters.put(key, sortFilter);
+                    }
+                    for (MovieSort.SortData sort : data.classes.sortList) {
+                        if (sortFilters.containsKey(sort.id) && sortFilters.get(sort.id) != null) {
+                            sort.filters = sortFilters.get(sort.id);
+                        }
+                    }
+                }
+            } catch (Throwable th) {
+
+            }
+            return data;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private AbsSortXml sortXml(MutableLiveData<AbsSortXml> result, String xml) {
+        try {
+            XStream xstream = new XStream(new DomDriver());//创建Xstram对象
+            xstream.autodetectAnnotations(true);
+            xstream.processAnnotations(AbsSortXml.class);
+            xstream.ignoreUnknownElements();
+            AbsSortXml data = (AbsSortXml) xstream.fromXML(xml);
+            for (MovieSort.SortData sort : data.classes.sortList) {
+                if (sort.filters == null) {
+                    sort.filters = new ArrayList<>();
+                }
+            }
+            return data;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void absXml(AbsXml data, String sourceKey) {
+        if (data.movie != null && data.movie.videoList != null) {
+            for (Movie.Video video : data.movie.videoList) {
+                if (video.urlBean != null && video.urlBean.infoList != null) {
+                    for (Movie.Video.UrlBean.UrlInfo urlInfo : video.urlBean.infoList) {
+                        String[] str = null;
+                        if (urlInfo.urls.contains("#")) {
+                            str = urlInfo.urls.split("#");
+                        } else {
+                            str = new String[]{urlInfo.urls};
+                        }
+                        List<Movie.Video.UrlBean.UrlInfo.InfoBean> infoBeanList = new ArrayList<>();
+//                        for (String s : str) {
+//                            if (s.contains("$")) {
+//                                String[] ss = s.split("\\$");
+//                                if (ss.length >= 2) {
+//                                    infoBeanList.add(new Movie.Video.UrlBean.UrlInfo.InfoBean(ss[0], ss[1]));
+//                                }
+//                                //infoBeanList.add(new Movie.Video.UrlBean.UrlInfo.InfoBean(s.substring(0, s.indexOf("$")), s.substring(s.indexOf("$") + 1)));
+//                            }
+//                        }
+                        for (String s : str) {
+                            String[] ss = s.split("\\$");
+                            if (ss.length > 0) {
+                                if (ss.length >= 2) {
+                                    infoBeanList.add(new Movie.Video.UrlBean.UrlInfo.InfoBean(ss[0], ss[1]));
+                                } else {
+                                    infoBeanList.add(new Movie.Video.UrlBean.UrlInfo.InfoBean((infoBeanList.size() + 1) + "", ss[0]));
+                                }
+                            }
+                        }
+                        urlInfo.beanList = infoBeanList;
+                    }
+                }
+                video.sourceKey = sourceKey;
+            }
+        }
+    }
+
+    private AbsXml xml(MutableLiveData<AbsXml> result, String xml, String sourceKey) {
+        try {
+            XStream xstream = new XStream(new DomDriver());//创建Xstram对象
+            xstream.autodetectAnnotations(true);
+            xstream.processAnnotations(AbsXml.class);
+            xstream.ignoreUnknownElements();
+            if (xml.contains("<year></year>")) {
+                xml = xml.replace("<year></year>", "<year>0</year>");
+            }
+            if (xml.contains("<state></state>")) {
+                xml = xml.replace("<state></state>", "<state>0</state>");
+            }
+            AbsXml data = (AbsXml) xstream.fromXML(xml);
+            absXml(data, sourceKey);
+            if (result != null) {
+                result.postValue(data);
+            }
+            return data;
+        } catch (Exception e) {
+            if (result != null) {
+                result.postValue(null);
+            }
+            return null;
+        }
+    }
+
+    private AbsXml json(MutableLiveData<AbsXml> result, String json, String sourceKey) {
+        try {
+            AbsJson absJson = new Gson().fromJson(json, new TypeToken<AbsJson>() {
+            }.getType());
+            AbsXml data = absJson.toAbsXml();
+            absXml(data, sourceKey);
+            if (result != null) {
+                result.postValue(data);
+            }
+            return data;
+        } catch (Exception e) {
+            if (result != null) {
+                result.postValue(null);
+            }
+            return null;
+        }
+    }
+
+    @Override
+    protected void onCleared() {
+        super.onCleared();
+    }
+}

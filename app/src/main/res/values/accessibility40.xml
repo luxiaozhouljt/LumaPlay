@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility40_channel">LumaPlay 后台播放</string>
+    <string name="accessibility40_playing">正在播放</string>
+    <string name="accessibility40_paused">已暂停</string>
+    <string name="accessibility40_stop">停止后台播放并关闭播放器</string>
+    <string name="accessibility40_skip">跳过片头/片尾</string>
+    <string name="accessibility40_intro_less">减少片头跳过时长</string>
+    <string name="accessibility40_intro_more">增加片头跳过时长</string>
+    <string name="accessibility40_credits_less">减少片尾跳过时长</string>
+    <string name="accessibility40_credits_more">增加片尾跳过时长</string>
+    <string name="accessibility40_reset">重置</string>
+</resources>

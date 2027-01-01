@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_back">Back</string>
+    <string name="search_submit">Search</string>
+    <string name="search_clear">Clear</string>
+    <string name="search_placeholder">Title, genre or quality</string>
+    <string name="search_enter_query">Enter a search term</string>
+    <string name="search_sources">Search sources</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_explore">Explore</string>
+    <string-array name="search_suggestions">
+        <item>Movies</item>
+        <item>TV series</item>
+        <item>Animation</item>
+        <item>Variety shows</item>
+        <item>Documentaries</item>
+        <item>4K</item>
+    </string-array>
+    <string name="search_loading">Searching…</string>
+    <string name="search_no_sources">No searchable sources</string>
+    <string name="search_no_sources_hint">Go back to Home and add or select a subscription that supports search.</string>
+    <string name="search_empty">No matching videos</string>
+    <string name="search_empty_hint">Try another search term or select more sources in Search sources.</string>
+    <string name="search_failed">Search failed</string>
+    <string name="search_failed_hint">None of the sources returned usable data. Check your connection or try again later.</string>
+    <string name="search_partial">Some sources failed</string>
+    <string name="search_partial_hint">The other sources found no matches. Try another search term or search again later.</string>
+    <string name="search_partial_retry">Some sources failed. Search again</string>
+    <string name="search_retry">Search again</string>
+    <string name="search_all">All (%1$d)</string>
+    <string name="search_top">Top result</string>
+    <string name="search_play">Play</string>
+    <string name="search_default_source">Default source</string>
+    <string name="search_line">Source %1$d</string>
+    <plurals name="search_extra">
+        <item quantity="one">+%1$d more</item>
+        <item quantity="other">+%1$d more</item>
+    </plurals>
+</resources>

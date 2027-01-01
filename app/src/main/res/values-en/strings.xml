@@ -1,0 +1,24 @@
+<resources>
+    <!-- ExpandableTextView AAR 自带 values-en/app_name=ExpandableTextViewLibrary，
+         应用侧必须以同限定符覆盖，否则英语 locale 下桌面名会显示库名 -->
+    <string name="app_name">LumaPlay</string>
+    <string name="local_replay">Play again</string>
+    <string name="open_another">Open another video</string>
+    <string name="local_finished">Playback finished</string>
+    <string name="local_failed">Cannot play this file. Check that it is readable or try another video.</string>
+    <string name="about">LumaPlay is a free Android video player that supports TVBox configurations, switching sources, offline downloads and casting.
+        \nLumaPlay is licensed under AGPL-3.0. It uses ExoPlayer (Apache-2.0) and IJKPlayer (LGPL-2.1+). See LICENSE in the source repository for details.</string>
+    <string name="subs_use_tip">Import a subscription using an HTTP or HTTPS link or a local configuration file.
+        \nLumaPlay automatically detects multiple sources in a configuration.
+        \nIf the configuration lists several repositories, choose the one you want to import.</string>
+    <string name="subs_tip">LumaPlay has no built-in video sources. Tap Add in the top right to import a TVBox subscription link or a local file.</string>
+    <string name="back">Back</string>
+    <string name="pip">Picture-in-picture</string>
+    <string name="cast">Cast</string>
+    <string name="setting">Settings</string>
+    <string name="lock">Lock</string>
+    <string name="play_pause">Play/Pause</string>
+    <string name="pre_episode">Previous episode</string>
+    <string name="next_episode">Next episode</string>
+    <string name="fullscreen">Fullscreen</string>
+</resources>

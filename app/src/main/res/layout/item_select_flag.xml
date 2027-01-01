@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginEnd="8dp"
+    android:clickable="true"
+    android:focusable="true"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/tvFlag"
+        android:layout_width="wrap_content"
+        android:layout_height="32dp"
+        android:background="@drawable/bg_cinema_flag_pill"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:paddingHorizontal="13dp"
+        android:singleLine="true"
+        android:textColor="@color/selector_cinema_episode_text"
+        android:textSize="12.5sp"
+        tools:text="线路一" />
+
+    <View
+        android:id="@+id/vFlag"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone" />
+</LinearLayout>

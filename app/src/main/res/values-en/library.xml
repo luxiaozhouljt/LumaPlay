@@ -1,0 +1,68 @@
+<resources>
+    <string name="library_unreadable">History could not be read</string>
+    <string name="library_unreadable_hint">The entries are still on this device. Retry or clear all watch history.</string>
+    <string name="library_history">Watch history</string>
+    <string name="library_favorites">Favorites</string>
+    <string name="library_manage">Manage</string>
+    <string name="library_search">Search titles or sources</string>
+    <string name="library_clear_search">Clear search</string>
+    <string name="library_results">%1$d / %2$d</string>
+    <plurals name="library_count">
+        <item quantity="one">%1$d total</item>
+        <item quantity="other">%1$d total</item>
+    </plurals>
+    <string name="library_recent">Recent</string>
+    <string name="library_title">Title</string>
+    <string name="library_cancel">Cancel</string>
+    <plurals name="library_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="library_select_all">Select all</string>
+    <string name="library_select_none">Deselect all</string>
+    <string name="library_delete">Delete selected</string>
+    <string name="library_unfavorite">Remove selected</string>
+    <string name="library_clear">Clear all</string>
+    <string name="library_clear_history">Clear all watch history?</string>
+    <string name="library_clear_favorites">Clear all favorites?</string>
+    <plurals name="library_delete_history">
+        <item quantity="one">Delete %1$d history entry?</item>
+        <item quantity="other">Delete %1$d history entries?</item>
+    </plurals>
+    <plurals name="library_delete_favorites">
+        <item quantity="one">Remove %1$d title from favorites?</item>
+        <item quantity="other">Remove %1$d titles from favorites?</item>
+    </plurals>
+    <string name="library_delete_history_note">This cannot be undone. Favorites and downloads will be kept.</string>
+    <string name="library_delete_favorites_note">This cannot be undone. Watch history and downloads will be kept.</string>
+    <string name="library_confirm_delete">Delete</string>
+    <string name="library_confirm_remove">Remove</string>
+    <string name="library_empty_history">No watch history</string>
+    <string name="library_empty_history_info">Episodes watched through a subscription appear here.</string>
+    <string name="library_empty_favorites">No favorites yet</string>
+    <string name="library_empty_favorites_info">Add a favorite on a video’s details page to find it here.</string>
+    <string name="library_no_match">No matches in your library</string>
+    <string name="library_no_match_info">Try a shorter title or a source name.</string>
+    <string name="library_unknown">Untitled video</string>
+    <string name="library_unknown_source">Unknown source</string>
+    <string name="library_missing">Source unavailable</string>
+    <string name="library_missing_search">This title is unavailable in the current subscription. Search online sources for “%1$s”?</string>
+    <string name="library_missing_sub">The original source is unavailable. Switch or add a subscription. Your saved entry will stay in the library.</string>
+    <string name="library_search_online">Search online</string>
+    <string name="library_subscriptions">Subscriptions</string>
+    <string name="library_load_error">Could not load your library</string>
+    <string name="library_retry">Retry</string>
+    <string name="library_write_error">Could not update the library. Try again.</string>
+    <plurals name="library_removed">
+        <item quantity="one">Removed %1$d item</item>
+        <item quantity="other">Removed %1$d items</item>
+    </plurals>
+    <string name="library_cleared">Cleared</string>
+    <plurals name="library_limit">
+        <item quantity="one">Only the latest %1$d history entry will be kept. Older entries will be permanently deleted.</item>
+        <item quantity="other">Only the latest %1$d history entries will be kept. Older entries will be permanently deleted.</item>
+    </plurals>
+    <string name="library_limit_title">Keep fewer history entries?</string>
+    <string name="library_limit_confirm">Apply change</string>
+    <string name="library_limit_error">Could not finish cleanup. The app will retry when you save watch history.</string>
+</resources>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline39_title">离线缓存</string>
+    <string name="offline39_clear">清空</string>
+    <string name="offline39_empty">暂无离线缓存</string>
+    <string name="offline39_empty_hint">在影片详情页点击「缓存」即可离线下载整剧</string>
+    <string name="offline39_list">已缓存影片</string>
+    <string name="offline39_storage">本机存储</string>
+    <string name="offline39_free">可用 %1$s / %2$s</string>
+    <string name="offline39_app_size">LumaPlay · %1$s</string>
+    <string name="offline39_other">其他占用</string>
+    <string name="offline39_available">可用</string>
+    <string name="offline39_pending">…</string>
+    <string name="offline39_open">查看缓存剧集</string>
+    <string name="offline39_remove">删除《%1$s》的缓存</string>
+    <string name="offline39_unavailable">存储暂不可用</string>
+    <string name="offline39_wifi">等待 Wi-Fi 连接</string>
+    <string name="offline39_network">等待网络连接</string>
+    <string name="offline39_delete_all">清空缓存</string>
+    <string name="offline39_delete_one">删除缓存</string>
+    <string name="offline39_cancel">取消</string>
+    <string name="offline39_delete">删除</string>
+    <string name="offline39_delete_error">部分缓存未能删除，请重试</string>
+    <string name="offline39_downloading">缓存中</string>
+    <string name="offline39_queued">排队中</string>
+    <string name="offline39_paused">已暂停</string>
+    <string name="offline39_failed">有失败</string>
+    <string name="offline39_progress">已缓存 %1$d/%2$d 集</string>
+    <plurals name="offline39_count">
+        <item quantity="other">%1$d 部影片 · 长按删除</item>
+    </plurals>
+    <plurals name="offline39_done">
+        <item quantity="other">已缓存 %1$d 集</item>
+    </plurals>
+    <plurals name="offline39_failures">
+        <item quantity="other">%1$d 集失败</item>
+    </plurals>
+    <plurals name="offline39_all_message">
+        <item quantity="other">删除列表中全部 %1$d 集缓存及下载任务？</item>
+    </plurals>
+    <plurals name="offline39_series_message">
+        <item quantity="other">删除《%1$s》的 %2$d 集缓存及下载任务？</item>
+    </plurals>
+</resources>

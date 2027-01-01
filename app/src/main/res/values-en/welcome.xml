@@ -1,0 +1,31 @@
+<resources>
+    <string name="welcome_help">Help</string>
+    <string name="welcome_title">Play your videos</string>
+    <string name="welcome_subtitle">Pick a video on your phone. No subscription needed.</string>
+    <string name="welcome_sample">Play a silent 24-second sample</string>
+    <string name="sample_name">Moonrise · Silent sample</string>
+    <string name="sample_hint">This clip comes with the app. Try pausing, dragging the slider or skipping ahead 10 seconds.</string>
+    <string name="sample_failed">Could not play the sample. Try again or open a local video.</string>
+    <string name="welcome_help_live">Live channels</string>
+    <string name="welcome_help_live_body">Have a playlist? Open Live, choose a playlist file or enter its URL, then select a channel.</string>
+    <string name="welcome_open_local">Open local video</string>
+    <string name="welcome_add_subscription">Add subscription</string>
+
+    <string name="welcome_pinned">Pinned</string>
+    <string name="welcome_unpin">Unpin</string>
+    <string name="welcome_continue">Continue watching</string>
+    <string name="welcome_play_from_start">Play from start</string>
+    <string name="welcome_choose_another">Choose another video</string>
+    <string name="welcome_unavailable">This file is no longer available. Choose another video.</string>
+    <string name="welcome_progress">Watched %1$s of %2$s</string>
+    <string name="welcome_elapsed">Watched %1$s</string>
+
+    <string name="welcome_help_title">How do I start watching?</string>
+    <string name="welcome_local_video">Local video</string>
+    <string name="welcome_help_local">Choose a video in the system file picker. No subscription is needed. After adding a subscription, you can still open local videos from your library.</string>
+    <string name="welcome_help_pin_title">Pin and resume</string>
+    <string name="welcome_help_pin">Pin one video at a time from the player to let LumaPlay keep read access to that file. Tap Unpin to release access. Private mode hides the pinned video.</string>
+    <string name="welcome_help_sources_title">Online videos</string>
+    <string name="welcome_help_sources">LumaPlay has no built-in video sources. Add and select a trusted TVBox subscription, then return home to browse and search. Third-party configurations may load extension code.</string>
+    <string name="welcome_help_close">Got it</string>
+</resources>

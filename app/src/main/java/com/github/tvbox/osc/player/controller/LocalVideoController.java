@@ -1,0 +1,1048 @@
+package com.github.tvbox.osc.player.controller;
+
+import static xyz.doikki.videoplayer.util.PlayerUtils.stringForTime;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.content.pm.ActivityInfo;
+import android.os.Handler;
+import android.os.Message;
+import android.text.TextUtils;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.SeekBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.recyclerview.widget.DiffUtil;
+
+import com.blankj.utilcode.util.LogUtils;
+import com.blankj.utilcode.util.SPUtils;
+import com.chad.library.adapter.base.BaseQuickAdapter;
+import com.github.tvbox.osc.R;
+import com.github.tvbox.osc.api.ApiConfig;
+import com.github.tvbox.osc.bean.IJKCode;
+import com.github.tvbox.osc.bean.ParseBean;
+import com.github.tvbox.osc.constant.CacheConst;
+import com.github.tvbox.osc.subtitle.widget.SimpleSubtitleView;
+import com.github.tvbox.osc.ui.adapter.ParseAdapter;
+import com.github.tvbox.osc.ui.adapter.SelectDialogAdapter;
+import com.github.tvbox.osc.ui.dialog.SelectDialog;
+import com.github.tvbox.osc.ui.widget.MyBatteryView;
+import com.github.tvbox.osc.util.FastClickCheckUtil;
+import com.github.tvbox.osc.util.HawkConfig;
+import com.github.tvbox.osc.util.PlayerHelper;
+import com.github.tvbox.osc.util.ScreenUtils;
+import com.github.tvbox.osc.util.SubtitleHelper;
+import com.orhanobut.hawk.Hawk;
+import com.owen.tvrecyclerview.widget.TvRecyclerView;
+import com.owen.tvrecyclerview.widget.V7LinearLayoutManager;
+
+import org.jetbrains.annotations.NotNull;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+
+import xyz.doikki.videoplayer.player.VideoView;
+import xyz.doikki.videoplayer.util.PlayerUtils;
+
+public class LocalVideoController extends BaseController {
+
+    private TextView mTvSpeedTip;
+    private LinearLayout mLlSpeed;
+
+    public LocalVideoController(@NonNull @NotNull Context context) {
+        super(context);
+        mHandlerCallback = new HandlerCallback() {
+            @Override
+            public void callback(Message msg) {
+                switch (msg.what) {
+                    case 1000: { // seek 刷新
+                        mProgressRoot.setVisibility(VISIBLE);
+                        break;
+                    }
+                    case 1001: { // seek 关闭
+                        mProgressRoot.setVisibility(GONE);
+                        break;
+                    }
+                    case 1002: { // 显示底部菜单
+                        mBottomRoot.setVisibility(VISIBLE);
+                        mTopRoot1.setVisibility(VISIBLE);
+                        mTopRoot2.setVisibility(VISIBLE);
+                        mNextBtn.requestFocus();
+                        break;
+                    }
+                    case 1003: { // 隐藏底部菜单
+                        mBottomRoot.setVisibility(GONE);
+                        mTopRoot1.setVisibility(GONE);
+                        mTopRoot2.setVisibility(GONE);
+                        break;
+                    }
+                    case 1004: { // 设置速度
+                        if (isInPlaybackState()) {
+                            try {
+                                float speed = (float) mPlayerConfig.getDouble("sp");
+                                mControlWrapper.setSpeed(speed);
+                            } catch (JSONException e) {
+                                e.printStackTrace();
+                            }
+                        } else
+                            mHandler.sendEmptyMessageDelayed(1004, 100);
+                        break;
+                    }
+                }
+            }
+        };
+    }
+
+    SeekBar mSeekBar;
+    TextView mCurrentTime;
+    TextView mTotalTime;
+    boolean mIsDragging;
+    View mProgressRoot;
+    TextView mProgressText;
+    ImageView mProgressIcon;
+    LinearLayout mBottomRoot;
+    LinearLayout mTopRoot1;
+    View mTopRoot2;
+    TextView mPlayTitle1;
+    TextView mPlayLoadNetSpeedRightTop;
+    ImageView mNextBtn;
+    ImageView mPreBtn;
+    TextView mPlayerScaleBtn;
+    public TextView mPlayerSpeedBtn;
+    TextView mPlayerBtn;
+    TextView mPlayerIJKBtn;
+    public TextView mPlayerTimeStartEndText;
+    public TextView mPlayerTimeStartBtn;
+    public TextView mPlayerTimeSkipBtn;
+    public TextView mPlayerTimeResetBtn;
+    TextView mPlayPauseTime;
+    TextView mPlayLoadNetSpeed;
+    TextView mVideoSize;
+    public SimpleSubtitleView mSubtitleView;
+    TextView mZimuBtn;
+    TextView mAudioTrackBtn;
+    public TextView mLandscapePortraitBtn;
+    private ImageView mIvPlayStatus;
+    public MyBatteryView mMyBatteryView;
+    Handler myHandle;
+    Runnable myRunnable;
+    int myHandleSeconds = 4000;//闲置多少毫秒秒关闭底栏  默认6秒
+
+    int videoPlayState = 0;
+    private boolean isFullScreenMode = false;
+    private int mTopBaseLeft, mTopBaseTop, mTopBaseRight, mTopBaseBottom;
+    private int mBottomBaseLeft, mBottomBaseTop, mBottomBaseRight, mBottomBaseBottom;
+
+    private final SimpleDateFormat mClockFormat = new SimpleDateFormat("HH:mm");
+    private Runnable myRunnable2 = new Runnable() {
+        @Override
+        public void run() {
+            String speed = PlayerHelper.getDisplaySpeed(mControlWrapper.getTcpSpeed());
+            //控制层隐藏时跳过其内部视图的刷新(避免每秒做无效 UI 工作)
+            boolean topVisible = mTopRoot2 != null && mTopRoot2.getVisibility() == VISIBLE;
+            if (topVisible) {
+                mPlayPauseTime.setText(mClockFormat.format(new Date()));
+                mPlayLoadNetSpeedRightTop.setText(speed);
+                int[] videoSize = mControlWrapper.getVideoSize();
+                if (videoSize[0] > 0 && videoSize[1] > 0) {
+                    String label = PlayerHelper.formatResolutionLabel(videoSize[0], videoSize[1]);
+                    mVideoSize.setText(label.isEmpty()
+                            ? (videoSize[0] + " x " + videoSize[1])
+                            : (label + " · " + videoSize[0] + "x" + videoSize[1]));
+                }
+            }
+            boolean buffering = videoPlayState == VideoView.STATE_PREPARING || videoPlayState == VideoView.STATE_BUFFERING;
+            if (buffering && mProgressRoot.getVisibility() == GONE && !TextUtils.isEmpty(speed)) {
+                mPlayLoadNetSpeed.setText(speed);
+                mPlayLoadNetSpeed.setVisibility(VISIBLE);
+            } else {
+                mPlayLoadNetSpeed.setVisibility(GONE);
+            }
+            mHandler.postDelayed(this, 1000);
+        }
+    };
+
+
+    @Override
+    protected void initView() {
+        super.initView();
+        findViewById(R.id.pip).setVisibility(GONE);
+        findViewById(R.id.cast).setVisibility(GONE);
+        mMyBatteryView = findViewById(R.id.battery);
+        findViewById(R.id.container_top_right_device_info).setVisibility(GONE);
+        findViewById(R.id.setting).setVisibility(GONE);
+        mCurrentTime = findViewById(R.id.curr_time);
+        mTvSpeedTip = findViewById(R.id.tv_speed);
+        mLlSpeed = findViewById(R.id.ll_speed);
+        mTotalTime = findViewById(R.id.total_time);
+        mPlayTitle1 = findViewById(R.id.tv_info_name1);
+        mPlayTitle1.setVisibility(GONE);
+        mPlayLoadNetSpeedRightTop = findViewById(R.id.tv_play_load_net_speed_right_top);
+        mSeekBar = findViewById(R.id.seekBar);
+        mProgressRoot = findViewById(R.id.tv_progress_container);
+        mProgressIcon = findViewById(R.id.tv_progress_icon);
+        mProgressText = findViewById(R.id.tv_progress_text);
+        mBottomRoot = findViewById(R.id.bottom_container);
+        mTopRoot1 = findViewById(R.id.tv_top_l_container);
+        //M3 重构后顶部遮罩/返回/标题统一挂在 top_container 上,一起显隐
+        mTopRoot2 = findViewById(R.id.top_container);
+
+        mNextBtn = findViewById(R.id.play_next);
+        mPreBtn = findViewById(R.id.play_pre);
+        mPlayerScaleBtn = findViewById(R.id.play_scale);
+        mPlayerSpeedBtn = findViewById(R.id.play_speed);
+        mPlayerBtn = findViewById(R.id.play_player);
+        mPlayerIJKBtn = findViewById(R.id.play_ijk);
+        mPlayerTimeStartEndText = findViewById(R.id.play_time_start_end_text);
+        mPlayerTimeStartBtn = findViewById(R.id.play_time_start);
+        mPlayerTimeSkipBtn = findViewById(R.id.play_time_end);
+        mPlayerTimeResetBtn = findViewById(R.id.play_time_reset);
+        mPlayPauseTime = findViewById(R.id.tv_sys_time);
+        mPlayLoadNetSpeed = findViewById(R.id.tv_play_load_net_speed);
+        mVideoSize = findViewById(R.id.tv_videosize);
+        mSubtitleView = findViewById(R.id.subtitle_view);
+        mZimuBtn = findViewById(R.id.zimu_select);
+        mAudioTrackBtn = findViewById(R.id.audio_track_select);
+        mLandscapePortraitBtn = findViewById(R.id.landscape_portrait);
+        mIvPlayStatus = findViewById(R.id.play_status);
+        initSubtitleInfo();
+        mTopBaseLeft = mTopRoot2.getPaddingLeft();
+        mTopBaseTop = mTopRoot2.getPaddingTop();
+        mTopBaseRight = mTopRoot2.getPaddingRight();
+        mTopBaseBottom = mTopRoot2.getPaddingBottom();
+        mBottomBaseLeft = mBottomRoot.getPaddingLeft();
+        mBottomBaseTop = mBottomRoot.getPaddingTop();
+        mBottomBaseRight = mBottomRoot.getPaddingRight();
+        mBottomBaseBottom = mBottomRoot.getPaddingBottom();
+        View rootView = findViewById(R.id.rootView);
+        if (rootView != null) {
+            ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, insets) -> {
+                applySafeInsets(insets);
+                return insets;
+            });
+        }
+
+        //本地播放没小屏播放,直接显示上下集(后续将本地播放的xml独立)
+        mPreBtn.setVisibility(VISIBLE);
+        mNextBtn.setVisibility(VISIBLE);
+
+        myHandle = new Handler();
+        myRunnable = new Runnable() {
+            @Override
+            public void run() {
+                hideBottom();
+            }
+        };
+
+        mPlayPauseTime.post(new Runnable() {
+            @Override
+            public void run() {
+                mHandler.post(myRunnable2);
+            }
+        });
+        View chooseSeries = findViewById(R.id.choose_series);
+        chooseSeries.setVisibility(VISIBLE);
+        chooseSeries.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                FastClickCheckUtil.check(view);
+                hideBottom();
+                listener.chooseSeries();
+            }
+        });
+        mSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (!fromUser) {
+                    return;
+                }
+
+                long duration = mControlWrapper.getDuration();
+                long newPosition = (duration * progress) / seekBar.getMax();
+                if (mCurrentTime != null)
+                    mCurrentTime.setText(stringForTime((int) newPosition));
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+                mIsDragging = true;
+                mControlWrapper.stopProgress();
+                mControlWrapper.stopFadeOut();
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+                myHandle.removeCallbacks(myRunnable);
+                myHandle.postDelayed(myRunnable, myHandleSeconds);
+                long duration = mControlWrapper.getDuration();
+                long newPosition = (duration * seekBar.getProgress()) / seekBar.getMax();
+                mControlWrapper.seekTo((int) newPosition);
+                mIsDragging = false;
+                mControlWrapper.startProgress();
+                mControlWrapper.startFadeOut();
+            }
+        });
+
+        mPlayTitle1.setOnClickListener(view -> listener.exit());
+
+        findViewById(R.id.play_retry).setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                listener.replay(true);
+                hideBottom();
+            }
+        });
+        findViewById(R.id.play_refresh).setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                listener.replay(false);
+                hideBottom();
+            }
+        });
+        mIvPlayStatus.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                if (videoPlayState == VideoView.STATE_PLAYBACK_COMPLETED || videoPlayState == VideoView.STATE_ERROR) {
+                    listener.replay(videoPlayState == VideoView.STATE_PLAYBACK_COMPLETED);
+                    return;
+                }
+                togglePlay();
+                if (videoPlayState == VideoView.STATE_PLAYING){
+                    myHandle.removeCallbacks(myRunnable);
+                    myHandle.postDelayed(myRunnable, 300);
+                }
+            }
+        });
+        mNextBtn.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                listener.playNext(false);
+                hideBottom();
+            }
+        });
+        mPreBtn.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                listener.playPre();
+                hideBottom();
+            }
+        });
+        findViewById(R.id.iv_fullscreen).setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                listener.toggleFullScreen();
+                hideBottom();
+            }
+        });
+        mPlayerScaleBtn.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                myHandle.removeCallbacks(myRunnable);
+                myHandle.postDelayed(myRunnable, myHandleSeconds);
+                try {
+                    int scaleType = PlayerHelper.toggleScaleType(mPlayerConfig.getInt("sc"));
+                    mPlayerConfig.put("sc", scaleType);
+                    updatePlayerCfgView();
+                    listener.updatePlayerCfg();
+                    mControlWrapper.setScreenScaleType(scaleType);
+                } catch (JSONException e) {
+                    e.printStackTrace();
+                }
+            }
+        });
+//        mPlayerSpeedBtn.setOnClickListener(new OnClickListener() {
+//            @Override
+//            public void onClick(View view) {
+//                myHandle.removeCallbacks(myRunnable);
+//                myHandle.postDelayed(myRunnable, myHandleSeconds);
+//                try {
+//                    float speed = (float) mPlayerConfig.getDouble("sp");
+//                    speed += 0.25f;
+//                    if (speed > 3)
+//                        speed = 0.5f;
+//                    mPlayerConfig.put("sp", speed);
+//                    updatePlayerCfgView();
+//                    listener.updatePlayerCfg();
+//                    speed_old = speed;
+//                    mControlWrapper.setSpeed(speed);
+//                } catch (JSONException e) {
+//                    e.printStackTrace();
+//                }
+//            }
+//        });
+
+//        mPlayerSpeedBtn.setOnLongClickListener(new OnLongClickListener() {
+//            @Override
+//            public boolean onLongClick(View view) {
+//                try {
+//                    mPlayerConfig.put("sp", 1.0f);
+//                    updatePlayerCfgView();
+//                    listener.updatePlayerCfg();
+//                    speed_old = 1.0f;
+//                    mControlWrapper.setSpeed(1.0f);
+//                } catch (JSONException e) {
+//                    e.printStackTrace();
+//                }
+//                return true;
+//            }
+//        });
+        mPlayerBtn.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                myHandle.removeCallbacks(myRunnable);
+                myHandle.postDelayed(myRunnable, myHandleSeconds);
+                try {
+                    int playerType = PlayerHelper.effectivePlayerType(mPlayerConfig.getInt("pl"));
+                    ArrayList<Integer> players = PlayerHelper.getExistPlayerTypes();
+                    if (players.isEmpty() || (players.size() == 1 && players.get(0) == playerType)) {
+                        Toast.makeText(getContext(), getContext().getString(R.string.home39_no_player), Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    int next = (players.indexOf(playerType) + 1) % players.size();
+                    mPlayerConfig.put("pl", players.get(next));
+                    updatePlayerCfgView();
+                    listener.updatePlayerCfg();
+                    listener.replay(false);
+                    hideBottom();
+                } catch (JSONException e) {
+                    e.printStackTrace();
+                }
+                mPlayerBtn.requestFocus();
+                mPlayerBtn.requestFocusFromTouch();
+            }
+        });
+
+        mPlayerBtn.setOnLongClickListener(new OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View view) {
+                myHandle.removeCallbacks(myRunnable);
+                myHandle.postDelayed(myRunnable, myHandleSeconds);
+                FastClickCheckUtil.check(view);
+                try {
+                    int playerType = PlayerHelper.effectivePlayerType(mPlayerConfig.getInt("pl"));
+                    int defaultPos = 0;
+                    ArrayList<Integer> players = PlayerHelper.getExistPlayerTypes();
+                    ArrayList<Integer> renders = new ArrayList<>();
+                    for (int p = 0; p < players.size(); p++) {
+                        renders.add(p);
+                        if (players.get(p) == playerType) {
+                            defaultPos = p;
+                        }
+                    }
+                    SelectDialog<Integer> dialog = new SelectDialog<>(mActivity);
+                    dialog.setTip(getContext().getString(R.string.home39_select_player));
+                    dialog.setAdapter(new SelectDialogAdapter.SelectDialogInterface<Integer>() {
+                        @Override
+                        public void click(Integer value, int pos) {
+                            try {
+                                dialog.cancel();
+                                int thisPlayType = players.get(pos);
+                                if (thisPlayType != playerType) {
+                                    mPlayerConfig.put("pl", thisPlayType);
+                                    updatePlayerCfgView();
+                                    listener.updatePlayerCfg();
+                                    listener.replay(false);
+                                    hideBottom();
+                                }
+                            } catch (Exception e) {
+                                e.printStackTrace();
+                            }
+                            mPlayerBtn.requestFocus();
+                            mPlayerBtn.requestFocusFromTouch();
+                        }
+
+                        @Override
+                        public String getDisplay(Integer val) {
+                            Integer playerType = players.get(val);
+                            return PlayerHelper.getPlayerName(playerType);
+                        }
+                    }, new DiffUtil.ItemCallback<Integer>() {
+                        @Override
+                        public boolean areItemsTheSame(@NonNull @NotNull Integer oldItem, @NonNull @NotNull Integer newItem) {
+                            return oldItem.intValue() == newItem.intValue();
+                        }
+
+                        @Override
+                        public boolean areContentsTheSame(@NonNull @NotNull Integer oldItem, @NonNull @NotNull Integer newItem) {
+                            return oldItem.intValue() == newItem.intValue();
+                        }
+                    }, renders, defaultPos);
+                    dialog.show();
+                } catch (JSONException e) {
+                    e.printStackTrace();
+                }
+                return true;
+            }
+        });
+        mPlayerIJKBtn.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                myHandle.removeCallbacks(myRunnable);
+                myHandle.postDelayed(myRunnable, myHandleSeconds);
+                try {
+                    String ijk = mPlayerConfig.getString("ijk");
+                    List<IJKCode> codecs = ApiConfig.get().getIjkCodes();
+                    for (int i = 0; i < codecs.size(); i++) {
+                        if (ijk.equals(codecs.get(i).getName())) {
+                            if (i >= codecs.size() - 1)
+                                ijk = codecs.get(0).getName();
+                            else {
+                                ijk = codecs.get(i + 1).getName();
+                            }
+                            break;
+                        }
+                    }
+                    mPlayerConfig.put("ijk", ijk);
+                    updatePlayerCfgView();
+                    listener.updatePlayerCfg();
+                    listener.replay(false);
+                    hideBottom();
+                } catch (JSONException e) {
+                    e.printStackTrace();
+                }
+                mPlayerIJKBtn.requestFocus();
+                mPlayerIJKBtn.requestFocusFromTouch();
+            }
+        });
+//        增加播放页面片头片尾时间重置
+        mPlayerTimeResetBtn.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                myHandle.removeCallbacks(myRunnable);
+                myHandle.postDelayed(myRunnable, myHandleSeconds);
+                try {
+                    mPlayerConfig.put("et", 0);
+                    mPlayerConfig.put("st", 0);
+                    updatePlayerCfgView();
+                    listener.updatePlayerCfg();
+                } catch (JSONException e) {
+                    e.printStackTrace();
+                }
+            }
+        });
+        mPlayerTimeStartBtn.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                myHandle.removeCallbacks(myRunnable);
+                myHandle.postDelayed(myRunnable, myHandleSeconds);
+                try {
+                    int current = (int) mControlWrapper.getCurrentPosition();
+                    int duration = (int) mControlWrapper.getDuration();
+                    if (current > duration / 2) return;
+                    mPlayerConfig.put("st", current / 1000);
+                    updatePlayerCfgView();
+                    listener.updatePlayerCfg();
+                } catch (JSONException e) {
+                    e.printStackTrace();
+                }
+            }
+        });
+        mPlayerTimeStartBtn.setOnLongClickListener(new OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View view) {
+                try {
+                    mPlayerConfig.put("st", 0);
+                    updatePlayerCfgView();
+                    listener.updatePlayerCfg();
+                } catch (JSONException e) {
+                    e.printStackTrace();
+                }
+                return true;
+            }
+        });
+        mPlayerTimeSkipBtn.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                myHandle.removeCallbacks(myRunnable);
+                myHandle.postDelayed(myRunnable, myHandleSeconds);
+                try {
+                    int current = (int) mControlWrapper.getCurrentPosition();
+                    int duration = (int) mControlWrapper.getDuration();
+                    if (current < duration / 2) return;
+                    mPlayerConfig.put("et", (duration - current) / 1000);
+                    updatePlayerCfgView();
+                    listener.updatePlayerCfg();
+                } catch (JSONException e) {
+                    e.printStackTrace();
+                }
+            }
+        });
+        mPlayerTimeSkipBtn.setOnLongClickListener(new OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View view) {
+                try {
+                    mPlayerConfig.put("et", 0);
+                    updatePlayerCfgView();
+                    listener.updatePlayerCfg();
+                } catch (JSONException e) {
+                    e.printStackTrace();
+                }
+                return true;
+            }
+        });
+        mZimuBtn.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                FastClickCheckUtil.check(view);
+                listener.selectSubtitle();
+                hideBottom();
+            }
+        });
+        mZimuBtn.setOnLongClickListener(new OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View view) {
+                mSubtitleView.setVisibility(View.GONE);
+                mSubtitleView.destroy();
+                mSubtitleView.clearSubtitleCache();
+                mSubtitleView.isInternal = false;
+                hideBottom();
+                Toast.makeText(getContext(), getContext().getString(R.string.home39_subtitle_off), Toast.LENGTH_SHORT).show();
+                return true;
+            }
+        });
+        mAudioTrackBtn.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                FastClickCheckUtil.check(view);
+                listener.selectAudioTrack();
+                hideBottom();
+            }
+        });
+        mLandscapePortraitBtn.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                FastClickCheckUtil.check(view);
+                setLandscapePortrait();
+                hideBottom();
+            }
+        });
+        mNextBtn.setNextFocusLeftId(R.id.play_time_start);
+    }
+
+    private void hideLiveAboutBtn() {
+        if (mControlWrapper != null && mControlWrapper.getDuration() == 0) {
+            mPlayerSpeedBtn.setVisibility(GONE);
+            mPlayerTimeStartEndText.setVisibility(GONE);
+            mPlayerTimeStartBtn.setVisibility(GONE);
+            mPlayerTimeSkipBtn.setVisibility(GONE);
+            mPlayerTimeResetBtn.setVisibility(GONE);
+            mNextBtn.setNextFocusLeftId(R.id.zimu_select);
+        } else {
+            mPlayerSpeedBtn.setVisibility(View.VISIBLE);
+            mPlayerTimeStartEndText.setVisibility(View.VISIBLE);
+            mPlayerTimeStartBtn.setVisibility(View.VISIBLE);
+            mPlayerTimeSkipBtn.setVisibility(View.VISIBLE);
+            mPlayerTimeResetBtn.setVisibility(View.VISIBLE);
+            mNextBtn.setNextFocusLeftId(R.id.play_time_start);
+        }
+    }
+
+    public void initLandscapePortraitBtnInfo() {
+        if (mControlWrapper != null && mActivity != null) {
+            int width = mControlWrapper.getVideoSize()[0];
+            int height = mControlWrapper.getVideoSize()[1];
+            double screenSqrt = ScreenUtils.getSqrt(mActivity);
+            if (screenSqrt < 10.0 && width < height) {
+                mLandscapePortraitBtn.setVisibility(View.VISIBLE);
+                mLandscapePortraitBtn.setText(getContext().getString(R.string.home39_portrait));
+            }
+        }
+    }
+
+    void setLandscapePortrait() {
+        int requestedOrientation = mActivity.getRequestedOrientation();
+        if (requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE || requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE || requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE) {
+            mLandscapePortraitBtn.setText(getContext().getString(R.string.home39_landscape));
+            mActivity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
+        } else if (requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT || requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT || requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT) {
+            mLandscapePortraitBtn.setText(getContext().getString(R.string.home39_portrait));
+            mActivity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        }
+    }
+
+    void initSubtitleInfo() {
+        int subtitleTextSize = SubtitleHelper.getTextSize(mActivity);
+        mSubtitleView.setTextSize(subtitleTextSize);
+    }
+
+    @Override
+    protected int getLayoutId() {
+        return R.layout.player_vod_control_view;
+    }
+
+    private JSONObject mPlayerConfig = null;
+
+    public void setPlayerConfig(JSONObject playerCfg) {
+        this.mPlayerConfig = playerCfg;
+        updatePlayerCfgView();
+    }
+
+    void updatePlayerCfgView() {
+        try {
+            int playerType = PlayerHelper.effectivePlayerType(mPlayerConfig.getInt("pl"));
+            int normalizedScale = PlayerHelper.normalizeScaleType(mPlayerConfig.getInt("sc"));
+            mPlayerConfig.put("sc", normalizedScale);
+            mPlayerBtn.setText(PlayerHelper.getPlayerName(playerType));
+            mPlayerIJKBtn.setText(mPlayerConfig.getString("ijk"));
+            mPlayerIJKBtn.setVisibility(playerType == 1 ? VISIBLE : GONE);
+            mPlayerScaleBtn.setText(PlayerHelper.getScaleName(normalizedScale));
+            mPlayerSpeedBtn.setText("x" + mPlayerConfig.getDouble("sp"));
+            mPlayerTimeStartBtn.setText(PlayerUtils.stringForTime(mPlayerConfig.getInt("st") * 1000));
+            mPlayerTimeSkipBtn.setText(PlayerUtils.stringForTime(mPlayerConfig.getInt("et") * 1000));
+            mAudioTrackBtn.setVisibility((playerType == 1) ? VISIBLE : GONE);
+        } catch (JSONException e) {
+            e.printStackTrace();
+        }
+    }
+
+    public void changedLandscape(boolean full) {
+        isFullScreenMode = full;
+        mPlayTitle1.setVisibility(full ? VISIBLE : GONE);
+        findViewById(R.id.container_top_right_device_info).setVisibility(full ? VISIBLE : GONE);
+        View rootView = findViewById(R.id.rootView);
+        if (rootView != null) {
+            applySafeInsets(ViewCompat.getRootWindowInsets(rootView));
+            ViewCompat.requestApplyInsets(rootView);
+        }
+    }
+
+    private void applySafeInsets(WindowInsetsCompat insets) {
+        if (mTopRoot2 == null || mBottomRoot == null) return;
+        int cutLeft = 0, cutRight = 0, cutTop = 0, cutBottom = 0;
+        if (isFullScreenMode && insets != null) {
+            Insets cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout());
+            cutLeft = cutout.left;
+            cutRight = cutout.right;
+            cutTop = cutout.top;
+            cutBottom = cutout.bottom;
+            int minEdge = (int) (12 * getResources().getDisplayMetrics().density);
+            if (getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+                cutLeft = Math.max(cutLeft, minEdge);
+                cutRight = Math.max(cutRight, minEdge);
+            }
+        }
+        mTopRoot2.setPadding(mTopBaseLeft + cutLeft, mTopBaseTop + cutTop, mTopBaseRight + cutRight, mTopBaseBottom);
+        mBottomRoot.setPadding(mBottomBaseLeft + cutLeft, mBottomBaseTop, mBottomBaseRight + cutRight, mBottomBaseBottom + cutBottom);
+    }
+
+    public void setTitle(String playTitleInfo) {
+        mPlayTitle1.setText(playTitleInfo);
+    }
+
+    public void resetSpeed() {
+        skipEnd = true;
+        mHandler.removeMessages(1004);
+        mHandler.sendEmptyMessageDelayed(1004, 100);
+    }
+
+    public interface VodControlListener {
+
+        void chooseSeries();
+        void playNext(boolean rmProgress);
+
+        void playPre();
+
+        void prepared();
+
+        void playing(boolean playing);
+
+        void progress(int duration, int position);
+
+        void changeParse(ParseBean pb);
+
+        void updatePlayerCfg();
+
+        void replay(boolean replay);
+
+        void errReplay();
+
+        void selectSubtitle();
+
+        void selectAudioTrack();
+
+        void toggleFullScreen();
+
+        void exit();
+    }
+
+    public void setListener(VodControlListener listener) {
+        this.listener = listener;
+    }
+
+    private VodControlListener listener;
+
+    private boolean skipEnd = true;
+
+    @Override
+    protected void setProgress(int duration, int position) {
+
+        if (mIsDragging) {
+            return;
+        }
+        super.setProgress(duration, position);
+        if (listener != null) listener.progress(duration, position);
+        if (skipEnd && position != 0 && duration != 0) {
+            int et = 0;
+            try {
+                et = mPlayerConfig.getInt("et");
+            } catch (JSONException e) {
+                e.printStackTrace();
+            }
+            if (et > 0 && position + (et * 1000) >= duration) {
+                skipEnd = false;
+                listener.playNext(true);
+            }
+        }
+        mCurrentTime.setText(PlayerUtils.stringForTime(position));
+        mTotalTime.setText(PlayerUtils.stringForTime(duration));
+        if (fromLongPress){
+            LogUtils.d("当前获取时间:"+PlayerUtils.stringForTime(duration));
+            LogUtils.d("当前播放状态:"+videoPlayState);
+        }
+
+        if (duration > 0) {
+            mSeekBar.setEnabled(true);
+            int pos = (int) (position * 1.0 / duration * mSeekBar.getMax());
+            mSeekBar.setProgress(pos);
+        } else {
+            mSeekBar.setEnabled(false);
+        }
+        int percent = mControlWrapper.getBufferedPercentage();
+        if (percent >= 95) {
+            mSeekBar.setSecondaryProgress(mSeekBar.getMax());
+        } else {
+            mSeekBar.setSecondaryProgress(percent * 10);
+        }
+    }
+
+    private boolean simSlideStart = false;
+    private int simSeekPosition = 0;
+    private long simSlideOffset = 0;
+
+    public void tvSlideStop() {
+        if (!simSlideStart)
+            return;
+        mControlWrapper.seekTo(simSeekPosition);
+        if (!mControlWrapper.isPlaying())
+            mControlWrapper.start();
+        simSlideStart = false;
+        simSeekPosition = 0;
+        simSlideOffset = 0;
+    }
+
+    public void tvSlideStart(int dir) {
+        int duration = (int) mControlWrapper.getDuration();
+        if (duration <= 0)
+            return;
+        if (!simSlideStart) {
+            simSlideStart = true;
+        }
+        // 每次10秒
+        simSlideOffset += (10000.0f * dir);
+        int currentPosition = (int) mControlWrapper.getCurrentPosition();
+        int position = (int) (simSlideOffset + currentPosition);
+        if (position > duration) position = duration;
+        if (position < 0) position = 0;
+        updateSeekUI(currentPosition, position, duration);
+        simSeekPosition = position;
+    }
+
+    private int mLastSeekIconDir = 0;
+
+    @Override
+    protected void updateSeekUI(int curr, int seekTo, int duration) {
+        super.updateSeekUI(curr, seekTo, duration);
+        //滑动每次 move 事件都会走到这里,方向不变时不重复 setImageResource(避免 60/s 的无效重绘)
+        int dir = seekTo > curr ? 1 : -1;
+        if (dir != mLastSeekIconDir) {
+            mLastSeekIconDir = dir;
+            mProgressIcon.setImageResource(dir > 0 ? R.drawable.icon_pre : R.drawable.icon_back);
+        }
+        mProgressText.setText(PlayerUtils.stringForTime(seekTo) + " / " + PlayerUtils.stringForTime(duration));
+        mHandler.sendEmptyMessage(1000);
+        mHandler.removeMessages(1001);
+        mHandler.sendEmptyMessageDelayed(1001, 1000);
+    }
+
+    @Override
+    protected void onPlayStateChanged(int playState) {
+        super.onPlayStateChanged(playState);
+        videoPlayState = playState;
+        switch (playState) {
+            case VideoView.STATE_IDLE:
+                break;
+            case VideoView.STATE_PLAYING:
+                listener.playing(true);
+                initLandscapePortraitBtnInfo();
+                startProgress();
+                mIvPlayStatus.setImageResource(R.drawable.ic_m3_pause);
+                break;
+            case VideoView.STATE_PAUSED:
+                listener.playing(false);
+                mIvPlayStatus.setImageResource(R.drawable.ic_m3_play_arrow);
+                break;
+            case VideoView.STATE_ERROR:
+                mIvPlayStatus.setImageResource(R.drawable.ic_m3_play_arrow);
+                listener.errReplay();
+                break;
+            case VideoView.STATE_PREPARED:
+                mPlayLoadNetSpeed.setVisibility(GONE);
+                hideLiveAboutBtn();
+                listener.prepared();
+                break;
+            case VideoView.STATE_BUFFERED:
+                mPlayLoadNetSpeed.setVisibility(GONE);
+                break;
+            case VideoView.STATE_PREPARING:
+            case VideoView.STATE_BUFFERING:
+                String curSpeed = mControlWrapper != null ? PlayerHelper.getDisplaySpeed(mControlWrapper.getTcpSpeed()) : "";
+                if (mProgressRoot.getVisibility() == GONE && !TextUtils.isEmpty(curSpeed)) {
+                    mPlayLoadNetSpeed.setText(curSpeed);
+                    mPlayLoadNetSpeed.setVisibility(VISIBLE);
+                } else {
+                    mPlayLoadNetSpeed.setVisibility(GONE);
+                }
+                break;
+            case VideoView.STATE_PLAYBACK_COMPLETED:
+                mControlWrapper.stopProgress();
+                mIvPlayStatus.setImageResource(R.drawable.ic_m3_play_arrow);
+                mCurrentTime.setText(mTotalTime.getText());
+                listener.playNext(true);
+                break;
+        }
+    }
+
+    boolean isBottomVisible() {
+        return mBottomRoot.getVisibility() == VISIBLE;
+    }
+
+    void showBottom() {
+        mHandler.removeMessages(1003);
+        mHandler.sendEmptyMessage(1002);
+    }
+
+    void hideBottom() {
+        mHandler.removeMessages(1002);
+        mHandler.sendEmptyMessage(1003);
+    }
+
+    @Override
+    public boolean onKeyEvent(KeyEvent event) {
+        myHandle.removeCallbacks(myRunnable);
+        if (super.onKeyEvent(event)) {
+            return true;
+        }
+        int keyCode = event.getKeyCode();
+        int action = event.getAction();
+        if (isBottomVisible()) {
+            mHandler.removeMessages(1002);
+            mHandler.removeMessages(1003);
+            myHandle.postDelayed(myRunnable, myHandleSeconds);
+            return super.dispatchKeyEvent(event);
+        }
+        boolean isInPlayback = isInPlaybackState();
+        if (action == KeyEvent.ACTION_DOWN) {
+            if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                if (isInPlayback) {
+                    tvSlideStart(keyCode == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1);
+                    return true;
+                }
+            } else if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
+                if (isInPlayback) {
+                    togglePlay();
+                    return true;
+                }
+//            } else if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {  return true;// 闲置开启计时关闭透明底栏
+            } else if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN || keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_MENU) {
+                if (!isBottomVisible()) {
+                    showBottom();
+                    myHandle.postDelayed(myRunnable, myHandleSeconds);
+                    return true;
+                }
+            }
+        } else if (action == KeyEvent.ACTION_UP) {
+            if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                if (isInPlayback) {
+                    tvSlideStop();
+                    return true;
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+
+    private boolean fromLongPress;
+
+    @Override
+    public void onLongPress(MotionEvent e) {
+        if (videoPlayState != VideoView.STATE_PAUSED) {
+            fromLongPress = true;
+            float speed = Hawk.get(HawkConfig.VIDEO_SPEED, 2.0f);
+            mControlWrapper.setSpeed(speed);
+            mLlSpeed.setVisibility(VISIBLE);
+            mTvSpeedTip.setText(speed + "x");
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        if (e.getAction() == MotionEvent.ACTION_UP) {
+            if (fromLongPress) {
+                fromLongPress = false;
+                mLlSpeed.setVisibility(GONE);
+                try {
+                    mControlWrapper.setSpeed(1.0f);
+                } catch (Exception f) {
+                    f.printStackTrace();
+                }
+            }
+        }
+        return super.onTouchEvent(e);
+    }
+
+    @Override
+    public boolean onSingleTapConfirmed(MotionEvent e) {
+        myHandle.removeCallbacks(myRunnable);
+        if (!isBottomVisible()) {
+            showBottom();
+            // 闲置计时关闭
+            myHandle.postDelayed(myRunnable, myHandleSeconds);
+        } else {
+            hideBottom();
+        }
+        return true;
+    }
+
+    @Override
+    public boolean onBackPressed() {
+        if (super.onBackPressed()) {
+            return true;
+        }
+        if (isBottomVisible()) {
+            hideBottom();
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        mHandler.removeCallbacks(myRunnable2);
+    }
+}

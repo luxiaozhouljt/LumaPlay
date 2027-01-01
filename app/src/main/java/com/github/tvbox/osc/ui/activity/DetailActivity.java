@@ -1,0 +1,1331 @@
+package com.github.tvbox.osc.ui.activity;
+
+import android.annotation.SuppressLint;
+import android.app.PendingIntent;
+import android.app.PictureInPictureParams;
+import android.app.RemoteAction;
+import android.content.BroadcastReceiver;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.content.res.Configuration;
+import android.graphics.drawable.Icon;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.text.TextUtils;
+import android.util.Rational;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.Toast;
+
+import androidx.annotation.RequiresApi;
+import androidx.appcompat.app.AlertDialog;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.Observer;
+import androidx.lifecycle.ViewModelProvider;
+
+import com.blankj.utilcode.util.AppUtils;
+import com.blankj.utilcode.util.ConvertUtils;
+import com.blankj.utilcode.util.LogUtils;
+import com.blankj.utilcode.util.ScreenUtils;
+import com.blankj.utilcode.util.ServiceUtils;
+import com.blankj.utilcode.util.ToastUtils;
+import com.chad.library.adapter.base.BaseQuickAdapter;
+import com.github.tvbox.osc.R;
+import com.github.tvbox.osc.api.ApiConfig;
+import com.github.tvbox.osc.base.App;
+import com.github.tvbox.osc.base.BaseVbActivity;
+import com.github.tvbox.osc.bean.AbsXml;
+import com.github.tvbox.osc.bean.CastVideo;
+import com.github.tvbox.osc.bean.Movie;
+import com.github.tvbox.osc.bean.ParseBean;
+import com.github.tvbox.osc.bean.SourceBean;
+import com.github.tvbox.osc.bean.VodInfo;
+import com.github.tvbox.osc.cache.CachedEpisodes;
+import com.github.tvbox.osc.cache.DownloadEpisode;
+import com.github.tvbox.osc.cache.EpisodeProgress;
+import com.github.tvbox.osc.cache.RoomDataManger;
+import com.github.tvbox.osc.constant.IntentKey;
+import com.github.tvbox.osc.databinding.ActivityDetailBinding;
+import com.github.tvbox.osc.download.DownloadTaskManager;
+import com.github.tvbox.osc.event.DownloadEvent;
+import com.github.tvbox.osc.event.RefreshEvent;
+import com.github.tvbox.osc.receiver.BatteryReceiver;
+import com.github.tvbox.osc.service.PlayService;
+import com.github.tvbox.osc.ui.adapter.ParseAdapter;
+import com.github.tvbox.osc.ui.adapter.SeriesAdapter;
+import com.github.tvbox.osc.ui.adapter.SeriesFlagAdapter;
+import com.github.tvbox.osc.ui.cinema.screens.DetailCinemaCallbacks;
+import com.github.tvbox.osc.ui.cinema.screens.DetailCinemaController;
+import com.github.tvbox.osc.ui.cinema.screens.DetailCinemaUiState;
+import com.github.tvbox.osc.ui.cinema.screens.DetailEpisodeUi;
+import com.github.tvbox.osc.ui.cinema.screens.DetailFlagUi;
+import com.github.tvbox.osc.ui.cinema.screens.DetailParseUi;
+import com.github.tvbox.osc.ui.dialog.AllVodSeriesBottomDialog;
+import com.github.tvbox.osc.ui.dialog.AllVodSeriesRightDialog;
+import com.github.tvbox.osc.ui.dialog.CacheSelectDialog;
+import com.github.tvbox.osc.ui.dialog.CastListDialog;
+import com.github.tvbox.osc.ui.dialog.QuickSearchDialog;
+import com.github.tvbox.osc.ui.dialog.VideoDetailDialog;
+import com.github.tvbox.osc.ui.fragment.PlayFragment;
+import com.github.tvbox.osc.ui.widget.LinearSpacingItemDecoration;
+import com.github.tvbox.osc.util.FastClickCheckUtil;
+import com.github.tvbox.osc.util.HawkConfig;
+import com.github.tvbox.osc.util.SearchHelper;
+import com.github.tvbox.osc.util.SubtitleHelper;
+import com.github.tvbox.osc.util.Utils;
+import com.github.tvbox.osc.viewmodel.SourceViewModel;
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.gyf.immersionbar.BarHide;
+import com.gyf.immersionbar.ImmersionBar;
+import xyz.doikki.videoplayer.util.CutoutUtil;
+import com.lxj.xpopup.XPopup;
+import com.lxj.xpopup.core.BasePopupView;
+import com.lxj.xpopup.enums.PopupPosition;
+import com.lxj.xpopup.interfaces.OnSelectListener;
+import com.lzy.okgo.OkGo;
+import com.lzy.okgo.callback.AbsCallback;
+import com.lzy.okgo.model.Response;
+import com.orhanobut.hawk.Hawk;
+import com.owen.tvrecyclerview.widget.V7LinearLayoutManager;
+
+import org.greenrobot.eventbus.EventBus;
+import org.greenrobot.eventbus.Subscribe;
+import org.greenrobot.eventbus.ThreadMode;
+import org.json.JSONObject;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * @author pj567
+ * @date :2020/12/22
+ * @description:
+ */
+
+public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
+    private PlayFragment playFragment = null;
+    private SourceViewModel sourceViewModel;
+    private Movie.Video mVideo;
+    private VodInfo vodInfo;
+    public SeriesFlagAdapter seriesFlagAdapter;
+    public SeriesAdapter seriesAdapter;
+    public String vodId;
+    public String sourceKey;
+    private String detailStorageKey;
+    private String legacyTitle;
+    private DetailCinemaController detailCinemaController;
+    private boolean isCollected = false;
+    private boolean isLoadingDetail = true;
+    private boolean isEmptyDetail = false;
+    private boolean showParseRow = false;
+    private ParseAdapter mParseAdapter = null;
+    private HashSet<String> mCachedUrls = new HashSet<>();
+    private View seriesFlagFocus = null;
+    private boolean isReverse;
+    private String preFlag = "";
+    private HashMap<String, String> mCheckSources = null;
+    BatteryReceiver mBatteryReceiver = new BatteryReceiver();
+    //改为view模式无法自动响应返回键操作,onBackPress时手动dismiss
+    private BasePopupView mAllSeriesRightDialog;
+    private BasePopupView mAllSeriesBottomDialog;
+    /**
+     * Home键广播,用于触发后台服务
+     */
+    private BroadcastReceiver mHomeKeyReceiver;
+    /**
+     * 是否开启后台播放标记,不在广播开启,onPause根据标记开启
+     */
+    boolean openBackgroundPlay;
+    private boolean resumeInPip;
+    private BroadcastReceiver mRemoteActionReceiver;
+
+    /** fitsSystemWindows 已让内容避开手势条,不再叠加 BaseActivity 的默认底部避让 */
+    @Override
+    protected boolean autoNavigationBarInset() {
+        return false;
+    }
+
+    @Override
+    protected void init() {
+        interceptBack(this::handleBack);
+        initReceiver();
+        initView();
+        initViewModel();
+        initData();
+        registerReceiver(mBatteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        ImmersionBar.with(this)
+                .statusBarColor(R.color.black)
+                .navigationBarColor(android.R.color.transparent)
+                .fitsSystemWindows(true)
+                .statusBarDarkFont(false)
+                .init();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && fullWindows) {
+            CutoutUtil.adaptCutoutAboveAndroidP(this, true);
+            ImmersionBar.with(this)
+                    .hideBar(BarHide.FLAG_HIDE_BAR)
+                    .navigationBarColor(R.color.black)
+                    .fitsSystemWindows(false)
+                    .init();
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (fullWindows) {
+            CutoutUtil.adaptCutoutAboveAndroidP(this, true);
+            ImmersionBar.with(this)
+                    .hideBar(BarHide.FLAG_HIDE_BAR)
+                    .navigationBarColor(R.color.black)
+                    .fitsSystemWindows(false)
+                    .init();
+            if (playFragment != null && playFragment.getController() != null) {
+                playFragment.getController().changedLandscape(true);
+            }
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        openBackgroundPlay = false;
+        playServerSwitch(false);
+    }
+
+    private void initView() {
+        mBinding.previewPlayerPlace.setVisibility(showPreview ? View.VISIBLE : View.GONE);
+
+        // 保留内存态 Adapter，供全屏右侧抽屉 AllVodSeriesRightDialog 复用
+        seriesAdapter = new SeriesAdapter(false);
+        seriesFlagAdapter = new SeriesFlagAdapter();
+        seriesFlagAdapter.setOnItemClickListener((adapter, view, position) -> chooseFlag(position));
+        seriesAdapter.setOnItemClickListener((adapter, view, position) -> {
+            FastClickCheckUtil.check(view);
+            chooseSeries(position, false);
+        });
+
+        isReverse = false;
+        preFlag = "";
+        if (showPreview) {
+            playFragment = new PlayFragment();
+            getSupportFragmentManager().beginTransaction().add(R.id.previewPlayer, playFragment).commit();
+            getSupportFragmentManager().beginTransaction().show(playFragment).commitAllowingStateLoss();
+        }
+
+        detailCinemaController = new DetailCinemaController(mBinding.detailComposeView, new DetailCinemaCallbacks() {
+            @Override
+            public void onFullscreen() {
+                if (playFragment != null && !fullWindows) {
+                    toggleFullPreview();
+                }
+            }
+
+            @Override
+            public void onToggleCollect() {
+                if (vodInfo == null) return;
+                if (!isCollected) {
+                    RoomDataManger.insertVodCollect(vodInfo.storageKey, vodInfo);
+                    isCollected = true;
+                    Toast.makeText(DetailActivity.this, "已加入收藏夹", Toast.LENGTH_SHORT).show();
+                } else {
+                    RoomDataManger.deleteVodCollect(vodInfo.storageKey, vodInfo);
+                    isCollected = false;
+                    Toast.makeText(DetailActivity.this, "已移除收藏夹", Toast.LENGTH_SHORT).show();
+                }
+                syncDetailUi();
+            }
+
+            @Override
+            public void onDownload() {
+                showCacheSelectDialog();
+            }
+
+            @Override
+            public void onCast() {
+                if (vodInfo != null && vodInfo.seriesMap != null && vodInfo.seriesMap.get(vodInfo.playFlag) != null
+                        && !vodInfo.seriesMap.get(vodInfo.playFlag).isEmpty()) {
+                    showCastDialog();
+                } else {
+                    ToastUtils.showShort("暂无可投屏线路");
+                }
+            }
+
+            @Override
+            public void onSwitchSourceSite() {
+                openQuickSearchSiteDialog();
+            }
+
+            @Override
+            public void onQuickLineChange() {
+                quickLineChange();
+            }
+
+            @Override
+            public void onSelectFlag(int index) {
+                chooseFlag(index);
+            }
+
+            @Override
+            public void onSelectEpisode(int index) {
+                chooseSeries(index, false);
+            }
+
+            @Override
+            public void onToggleSort() {
+                sortSeries();
+            }
+
+            @Override
+            public void onShowAllSeries() {
+                showAllSeriesDialog();
+            }
+
+            @Override
+            public void onSelectParse(int index) {
+                if (mParseAdapter != null && index >= 0 && index < mParseAdapter.getData().size()) {
+                    BaseQuickAdapter.OnItemClickListener clickListener = mParseAdapter.getOnItemClickListener();
+                    if (clickListener != null) {
+                        clickListener.onItemClick(mParseAdapter, null, index);
+                    }
+                    syncDetailUi();
+                }
+            }
+
+            @Override
+            public void onRetry() {
+                loadDetail(vodId, sourceKey);
+            }
+
+            @Override
+            public void onPrivateTip() {
+                ToastUtils.showShort("当前为无痕浏览");
+            }
+        });
+        syncDetailUi();
+    }
+
+    private void openQuickSearchSiteDialog() {
+        if (mVideo == null) return;
+        startQuickSearch();
+        QuickSearchDialog quickSearchDialog = new QuickSearchDialog(DetailActivity.this);
+        quickSearchDialog.show();
+        EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_QUICK_SEARCH, quickSearchData));
+        EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_QUICK_SEARCH_WORD, quickSearchWord));
+        quickSearchDialog.setOnDismissListener(dialog -> stopQuickSearch());
+    }
+
+    private void syncDetailUi() {
+        if (detailCinemaController == null) return;
+        String siteName = "";
+        if (!TextUtils.isEmpty(sourceKey) && ApiConfig.get().getSource(sourceKey) != null) {
+            siteName = ApiConfig.get().getSource(sourceKey).getName();
+        }
+        String title = mVideo != null && !TextUtils.isEmpty(mVideo.name) ? mVideo.name : "";
+        String remark = mVideo != null && !TextUtils.isEmpty(mVideo.note) ? mVideo.note : "";
+        List<String> metaParts = new ArrayList<>();
+        if (mVideo != null) {
+            if (mVideo.year > 0) metaParts.add(String.valueOf(mVideo.year));
+            if (!TextUtils.isEmpty(mVideo.area)) metaParts.add(mVideo.area);
+            if (!TextUtils.isEmpty(mVideo.type)) metaParts.add(mVideo.type);
+            if (!TextUtils.isEmpty(mVideo.lang)) metaParts.add(mVideo.lang);
+        }
+        List<String> crewParts = new ArrayList<>();
+        if (mVideo != null) {
+            if (!TextUtils.isEmpty(mVideo.director)) crewParts.add("导演：" + mVideo.director);
+            if (!TextUtils.isEmpty(mVideo.actor)) crewParts.add("主演：" + mVideo.actor);
+        }
+        String description = mVideo != null && !TextUtils.isEmpty(mVideo.des) ? mVideo.des.trim() : "";
+
+        List<DetailFlagUi> flagUis = new ArrayList<>();
+        List<DetailEpisodeUi> episodeUis = new ArrayList<>();
+        boolean hasPlaylist = vodInfo != null && vodInfo.seriesMap != null && !vodInfo.seriesMap.isEmpty();
+        if (hasPlaylist) {
+            if (vodInfo.seriesFlags != null) {
+                for (VodInfo.VodSeriesFlag f : vodInfo.seriesFlags) {
+                    flagUis.add(new DetailFlagUi(f.name == null ? "" : f.name, f.selected));
+                }
+            }
+            List<VodInfo.VodSeries> currentSeries = vodInfo.seriesMap.get(vodInfo.playFlag);
+            if (currentSeries != null) {
+                for (VodInfo.VodSeries ep : currentSeries) {
+                    boolean cached = ep.url != null && mCachedUrls.contains(ep.url);
+                    episodeUis.add(new DetailEpisodeUi(ep.name == null ? "" : ep.name, ep.selected, cached));
+                }
+            }
+        }
+
+        List<DetailParseUi> parseUis = new ArrayList<>();
+        if (showParseRow && mParseAdapter != null && mParseAdapter.getData() != null) {
+            ParseBean defaultParse = ApiConfig.get().getDefaultParse();
+            for (ParseBean pb : mParseAdapter.getData()) {
+                boolean sel = pb != null && (pb.isDefault() || (defaultParse != null && pb.equals(defaultParse)));
+                parseUis.add(new DetailParseUi(pb != null && pb.getName() != null ? pb.getName() : "解析", sel));
+            }
+        }
+
+        detailCinemaController.update(new DetailCinemaUiState(
+                isLoadingDetail,
+                isEmptyDetail,
+                title,
+                siteName == null ? "" : siteName,
+                remark,
+                TextUtils.join(" · ", metaParts),
+                TextUtils.join("  ", crewParts),
+                description,
+                isCollected,
+                Hawk.get(HawkConfig.PRIVATE_BROWSING, false),
+                hasPlaylist,
+                isReverse,
+                flagUis,
+                episodeUis,
+                showParseRow,
+                parseUis
+        ));
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (isInPictureInPictureMode()) {
+            resumePipPlayback();
+        } else if (openBackgroundPlay) {
+            playServerSwitch(true);
+        }
+    }
+
+    private void initReceiver() {
+        // 注册广播接收器
+        if (mHomeKeyReceiver == null) {
+            mHomeKeyReceiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    String action = intent.getAction();
+                    if (action != null && action.equals(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)) {
+                        openBackgroundPlay = Hawk.get(HawkConfig.BACKGROUND_PLAY_TYPE, 0) == 1
+                                && playFragment != null && playFragment.getPlayer() != null
+                                && playFragment.getPlayer().isPlaying();
+                    }
+                }
+            };
+            androidx.core.content.ContextCompat.registerReceiver(this, mHomeKeyReceiver,
+                    new IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS),
+                    androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
+        }
+    }
+
+    public boolean isReverseSort() {
+        return isReverse;
+    }
+
+    /**
+     * 排序(倒序)
+     */
+    public void sortSeries() {
+        if (vodInfo != null && vodInfo.seriesMap.size() > 0) {
+            vodInfo.reverseSort = !vodInfo.reverseSort;
+            isReverse = !isReverse;
+            vodInfo.reverse();
+            vodInfo.playIndex = (vodInfo.seriesMap.get(vodInfo.playFlag).size() - 1) - vodInfo.playIndex;
+            // 播放器副本共享已翻转的列表，但持有独立下标。
+            if (previewVodInfo != null && previewVodInfo.seriesMap == vodInfo.seriesMap) {
+                List<VodInfo.VodSeries> playing = previewVodInfo.seriesMap.get(previewVodInfo.playFlag);
+                previewVodInfo.playIndex = playing.size() - 1 - previewVodInfo.playIndex;
+                previewVodInfo.reverseSort = vodInfo.reverseSort;
+            }
+
+            seriesAdapter.notifyDataSetChanged();
+            syncDetailUi();
+        }
+    }
+
+    public void showCastDialog() {
+        List<VodInfo.VodSeries> episodes = vodInfo == null || vodInfo.seriesMap == null
+                ? null : vodInfo.seriesMap.get(vodInfo.playFlag);
+        if (episodes == null || vodInfo.playIndex < 0 || vodInfo.playIndex >= episodes.size()
+                || episodes.get(vodInfo.playIndex) == null) {
+            ToastUtils.showShort(R.string.cast_no_media);
+            return;
+        }
+        VodInfo.VodSeries episode = episodes.get(vodInfo.playIndex);
+        String resolved = playFragment == null ? null : playFragment.getFinalUrl();
+        CastVideo video = new CastVideo(episode.name, TextUtils.isEmpty(resolved) ? episode.url : resolved);
+        new XPopup.Builder(this)
+                .maxWidth(ConvertUtils.dp2px(360))
+                .asCustom(new CastListDialog(this, video))
+                .show();
+    }
+
+    public void showAllSeriesDialog() {
+        if (fullWindows) {
+            int drawerWidth = Math.min(ConvertUtils.dp2px(390), (int) (ScreenUtils.getScreenWidth() * 0.48f));
+            mAllSeriesRightDialog = new XPopup.Builder(this)
+                    .isViewMode(true)
+                    .popupWidth(drawerWidth)
+                    .popupHeight(ScreenUtils.getScreenHeight())
+                    .popupPosition(PopupPosition.Right)
+                    .enableDrag(false)
+                    .asCustom(new AllVodSeriesRightDialog(this));
+            mAllSeriesRightDialog.show();
+        } else {
+            mAllSeriesBottomDialog = new XPopup.Builder(this)
+                    .isViewMode(true)
+                    .maxHeight(ScreenUtils.getScreenHeight() - (ScreenUtils.getScreenHeight() / 4))
+                    .asCustom(new AllVodSeriesBottomDialog(this, seriesAdapter.getData(), (position, text) -> {
+                        chooseSeries(position, false);
+                    }));
+            mAllSeriesBottomDialog.show();
+        }
+    }
+
+    private void chooseFlag(int position) {
+        //新选中的flag
+        String newFlag = seriesFlagAdapter.getData().get(position).name;
+        if (vodInfo != null && !vodInfo.playFlag.equals(newFlag)) {
+            for (int i = 0; i < vodInfo.seriesFlags.size(); i++) {//遍历flag集合
+                VodInfo.VodSeriesFlag flag = vodInfo.seriesFlags.get(i);
+                if (flag.name.equals(vodInfo.playFlag)) {//取消当前播放的选中状态
+                    flag.selected = false;
+                    seriesFlagAdapter.notifyItemChanged(i);
+                    break;
+                }
+            }
+            //新选中的flag
+            VodInfo.VodSeriesFlag flag = vodInfo.seriesFlags.get(position);
+            flag.selected = true;
+            //清除上一个线路集数的选中状态
+            List<VodInfo.VodSeries> currentSeriesList = vodInfo.seriesMap.get(vodInfo.playFlag);
+            if (currentSeriesList.size() > vodInfo.playIndex) {//有效集数
+                currentSeriesList.get(vodInfo.playIndex).selected = false;
+            }
+            vodInfo.playFlag = newFlag;
+            seriesFlagAdapter.notifyItemChanged(position);
+            refreshList();
+        }
+    }
+
+    private void chooseSeries(int position, boolean reloadWithChangeLine) {
+        if (vodInfo != null && vodInfo.seriesMap.get(vodInfo.playFlag).size() > 0) {
+            boolean reload = false;
+            for (int j = 0; j < vodInfo.seriesMap.get(vodInfo.playFlag).size(); j++) {
+                seriesAdapter.getData().get(j).selected = false;
+                seriesAdapter.notifyItemChanged(j);
+            }
+            //解决倒叙不刷新
+            if (vodInfo.playIndex != position) {
+                seriesAdapter.getData().get(position).selected = true;
+                seriesAdapter.notifyItemChanged(position);
+                vodInfo.playIndex = position;
+
+                reload = true;
+            }
+            //解决当前集不刷新的BUG
+            if (!preFlag.isEmpty() && !vodInfo.playFlag.equals(preFlag)) {
+                reload = true;
+            }
+
+            seriesAdapter.getData().get(vodInfo.playIndex).selected = true;
+            seriesAdapter.notifyItemChanged(vodInfo.playIndex);
+            syncDetailUi();
+
+            //选集全屏 想选集不全屏的注释下面一行
+            if (!showPreview || reload || reloadWithChangeLine) {
+                jumpToPlay();
+            }
+        }
+    }
+
+    private void initCheckedSourcesForSearch() {
+        mCheckSources = SearchHelper.getSourcesForSearch();
+    }
+
+
+    private void jumpToPlay() {
+        if (vodInfo != null && vodInfo.seriesMap.get(vodInfo.playFlag).size() > 0) {
+            preFlag = vodInfo.playFlag;
+            //更新播放地址
+            Bundle bundle = new Bundle();
+            //保存历史
+            insertVod(vodInfo);
+            bundle.putString("sourceKey", sourceKey);
+//            bundle.putSerializable("VodInfo", vodInfo);
+            App.getInstance().setVodInfo(vodInfo);
+            if (previewVodInfo == null) {
+                try {
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                    ObjectOutputStream oos = new ObjectOutputStream(bos);
+                    oos.writeObject(vodInfo);
+                    oos.flush();
+                    oos.close();
+                    ObjectInputStream ois = new ObjectInputStream(new ByteArrayInputStream(bos.toByteArray()));
+                    previewVodInfo = (VodInfo) ois.readObject();
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            }
+            if (previewVodInfo != null) {
+                previewVodInfo.playerCfg = vodInfo.playerCfg;
+                previewVodInfo.storageKey = vodInfo.storageKey;
+                previewVodInfo.hasLegacyProgress = vodInfo.hasLegacyProgress;
+                previewVodInfo.reverseSort = vodInfo.reverseSort;
+                previewVodInfo.playFlag = vodInfo.playFlag;
+                previewVodInfo.playIndex = vodInfo.playIndex;
+                previewVodInfo.seriesMap = vodInfo.seriesMap;
+//                    bundle.putSerializable("VodInfo", previewVodInfo);
+                App.getInstance().setVodInfo(previewVodInfo);
+            }
+            if (playFragment != null) {
+                playFragment.setData(bundle);
+            }
+            syncDetailUi();
+        }
+    }
+
+    @SuppressLint("NotifyDataSetChanged")
+    void refreshList() {
+        int seriesSize = vodInfo.seriesMap.get(vodInfo.playFlag).size();
+        if (seriesSize > 0 && seriesSize <= vodInfo.playIndex) {//当前集数大于新选线路的总集数,设置为最后一集
+            vodInfo.playIndex = seriesSize - 1;
+        }
+
+        if (vodInfo.seriesMap.get(vodInfo.playFlag) != null) {
+            boolean canSelect = true;
+            for (int j = 0; j < vodInfo.seriesMap.get(vodInfo.playFlag).size(); j++) {
+                if (vodInfo.seriesMap.get(vodInfo.playFlag).get(j).selected) {
+                    canSelect = false;
+                    break;
+                }
+            }
+            if (canSelect)
+                vodInfo.seriesMap.get(vodInfo.playFlag).get(vodInfo.playIndex).selected = true;
+        }
+        seriesAdapter.setNewData(vodInfo.seriesMap.get(vodInfo.playFlag));
+        refreshCachedBadge();
+        if (mAllSeriesRightDialog instanceof AllVodSeriesRightDialog && mAllSeriesRightDialog.isShow()) {
+            ((AllVodSeriesRightDialog) mAllSeriesRightDialog).onSeriesDataChanged();
+        }
+    }
+
+    private void initViewModel() {
+        sourceViewModel = new ViewModelProvider(this).get(SourceViewModel.class);
+    }
+
+    private LiveData<AbsXml> detailRequest;
+
+    private void observeDetail() {
+        if (detailRequest != null) {
+            detailRequest.removeObservers(this);
+            OkGo.getInstance().cancelTag(detailRequest);
+        }
+        detailRequest = sourceViewModel.getDetail(sourceKey, vodId);
+        detailRequest.observe(this, new Observer<AbsXml>() {
+            @Override
+            public void onChanged(AbsXml absXml) {
+                boolean hasVideo = absXml != null && absXml.movie != null && absXml.movie.videoList != null
+                        && !absXml.movie.videoList.isEmpty() && absXml.movie.videoList.get(0) != null
+                        && TextUtils.equals(detailStorageKey, ApiConfig.get().getStorageKey(sourceKey));
+                if (!TextUtils.isEmpty(legacyTitle) && (!hasVideo || !legacyTitle.equals(absXml.movie.videoList.get(0).name))) {
+                    LibraryNavigation.unavailable(DetailActivity.this, legacyTitle, true);
+                    return;
+                }
+                legacyTitle = null;
+                if (hasVideo) {
+                    isLoadingDetail = false;
+                    isEmptyDetail = false;
+                    mVideo = absXml.movie.videoList.get(0);
+                    vodInfo = new VodInfo();
+                    vodInfo.setVideo(mVideo);
+                    vodInfo.storageKey = detailStorageKey;
+                    vodInfo.sourceKey = mVideo.sourceKey;
+                    isCollected = RoomDataManger.isVodCollect(vodInfo.storageKey, vodId, vodInfo.name);
+
+                    if (vodInfo.seriesMap != null && vodInfo.seriesMap.size() > 0) {//线路
+                        VodInfo vodInfoRecord = RoomDataManger.getVodInfo(vodInfo.storageKey, vodId, vodInfo.name);
+                        // 读取历史记录
+                        if (vodInfoRecord != null) {
+                            vodInfo.hasLegacyProgress = vodInfoRecord.hasLegacyProgress
+                                    && TextUtils.equals(vodInfoRecord.name, vodInfo.name);
+                            vodInfo.playIndex = Math.max(vodInfoRecord.playIndex, 0);
+                            vodInfo.playFlag = vodInfoRecord.playFlag;
+                            vodInfo.playerCfg = vodInfoRecord.playerCfg;
+                            vodInfo.reverseSort = vodInfoRecord.reverseSort;
+                        } else {
+                            vodInfo.playIndex = 0;
+                            vodInfo.playFlag = null;
+                            vodInfo.playerCfg = "";
+                            vodInfo.reverseSort = false;
+                        }
+                        isReverse = vodInfo.reverseSort;
+
+                        if (vodInfo.reverseSort) {
+                            vodInfo.reverse();
+                        }
+
+                        if (vodInfo.playFlag == null || !vodInfo.seriesMap.containsKey(vodInfo.playFlag)) {
+                            vodInfo.playFlag = (String) vodInfo.seriesMap.keySet().toArray()[0];
+                        } else {
+                            EpisodeProgress.restore(vodInfo, vodInfoRecord);
+                        }
+
+                        for (int j = 0; j < vodInfo.seriesFlags.size(); j++) {
+                            VodInfo.VodSeriesFlag flag = vodInfo.seriesFlags.get(j);
+                            flag.selected = flag.name.equals(vodInfo.playFlag);
+                        }
+                        seriesFlagAdapter.setNewData(vodInfo.seriesFlags);
+
+                        refreshList();
+                        if (showPreview) {
+                            jumpToPlay();
+                            mBinding.previewPlayer.setVisibility(View.VISIBLE);
+                            toggleSubtitleTextSize();
+                        }
+                    } else {
+                        syncDetailUi();
+                    }
+                } else {
+                    isLoadingDetail = false;
+                    isEmptyDetail = true;
+                    mBinding.previewPlayer.setVisibility(View.GONE);
+                    syncDetailUi();
+                }
+            }
+        });
+    }
+
+    private String getHtml(String label, String content) {
+        if (content == null) {
+            content = "";
+        }
+        return label + "<font color=\"#FFFFFF\">" + content + "</font>";
+    }
+
+    private void initData() {
+        Intent intent = getIntent();
+        if (intent != null && intent.getExtras() != null) {
+            Bundle bundle = intent.getExtras();
+            legacyTitle = bundle.getString("legacyTitle");
+            loadDetail(bundle.getString("id", null), bundle.getString("sourceKey", ""));
+        }
+    }
+
+    private void loadDetail(String vid, String key) {
+        if (vid != null) {
+            vodId = vid;
+            sourceKey = key;
+            detailStorageKey = ApiConfig.get().getStorageKey(key);
+            previewVodInfo = null;
+            stopQuickSearch();
+            cancelSuggestions();
+            hadQuickStart = false;
+            playbackStarted = false;
+            pendingDownloadTasks.clear();
+            isReverse = false;
+            preFlag = "";
+            isLoadingDetail = true;
+            isEmptyDetail = false;
+            isCollected = false;
+            syncDetailUi();
+            observeDetail();
+        }
+    }
+
+    /** 角标只在任务状态变化时刷新:进度事件每秒 2-3 次,每次都做主线程
+     *  Room 查询 + 集数网格全量重绑,是下载期间页面卡顿的来源之一 */
+    private long lastBadgeRefreshTime = 0;
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onDownloadEvent(DownloadEvent event) {
+        if (event.type == DownloadEvent.TYPE_PROGRESS) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastBadgeRefreshTime < 1000) {
+            return;
+        }
+        lastBadgeRefreshTime = now;
+        refreshCachedBadge();
+    }
+
+    public void refresh(RefreshEvent event) {
+        if (event.type == RefreshEvent.TYPE_REFRESH) {
+            if (event.obj != null) {
+                if (event.obj instanceof Integer) {
+                    int index = (int) event.obj;
+                    for (int j = 0; j < vodInfo.seriesMap.get(vodInfo.playFlag).size(); j++) {
+                        seriesAdapter.getData().get(j).selected = false;
+                        seriesAdapter.notifyItemChanged(j);
+                    }
+                    seriesAdapter.getData().get(index).selected = true;
+                    seriesAdapter.notifyItemChanged(index);
+                    //mBinding.mGridView.setSelection(index);
+                    vodInfo.playIndex = index;
+                    //保存历史
+                    insertVod(vodInfo);
+                    syncDetailUi();
+                } else if (event.obj instanceof JSONObject) {
+                    vodInfo.playerCfg = ((JSONObject) event.obj).toString();
+                    //保存历史
+                    insertVod(vodInfo);
+                }
+
+            }
+        } else if (event.type == RefreshEvent.TYPE_QUICK_SEARCH_SELECT) {
+            if (event.obj != null) {
+                Movie.Video video = (Movie.Video) event.obj;
+                loadDetail(video.id, video.sourceKey);
+            }
+        } else if (event.type == RefreshEvent.TYPE_QUICK_SEARCH_WORD_CHANGE) {
+            if (event.obj != null) {
+                String word = (String) event.obj;
+                switchSearchWord(word);
+            }
+        }
+    }
+
+    private String searchTitle = "";
+    private boolean hadQuickStart = false;
+    private final List<Movie.Video> quickSearchData = new ArrayList<>();
+    private final List<String> quickSearchWord = new ArrayList<>();
+    private ExecutorService searchExecutorService = null;
+
+    private final LinkedHashSet<String> pendingSites = new LinkedHashSet<>();
+    private final HashSet<String> quickResultIds = new HashSet<>();
+    private volatile Object quickRequest;
+    private Object suggestionRequest;
+
+    private void stopQuickSearch() {
+        Object request = quickRequest;
+        quickRequest = null;
+        if (request != null) OkGo.getInstance().cancelTag(request);
+        if (searchExecutorService != null) {
+            searchExecutorService.shutdownNow();
+            searchExecutorService = null;
+        }
+    }
+
+    private void cancelSuggestions() {
+        if (suggestionRequest != null) OkGo.getInstance().cancelTag(suggestionRequest);
+        suggestionRequest = null;
+    }
+
+    private void switchSearchWord(String word) {
+        searchTitle = word;
+        searchResult();
+    }
+
+    private void startQuickSearch() {
+        initCheckedSourcesForSearch();
+        if (hadQuickStart) {
+            dispatchPendingSites();
+            return;
+        }
+        hadQuickStart = true;
+        Object suggestions = new Object();
+        suggestionRequest = suggestions;
+        quickSearchWord.clear();
+        searchTitle = mVideo.name;
+        quickSearchWord.addAll(SearchHelper.splitWords(searchTitle));
+        // 分词
+        OkGo.<String>get("http://api.pullword.com/get.php?source=" + URLEncoder.encode(searchTitle) + "&param1=0&param2=0&json=1")
+                .tag(suggestions)
+                .execute(new AbsCallback<String>() {
+                    @Override
+                    public String convertResponse(okhttp3.Response response) throws Throwable {
+                        if (response.body() != null) {
+                            return response.body().string();
+                        } else {
+                            throw new IllegalStateException("网络请求错误");
+                        }
+                    }
+
+                    @Override
+                    public void onSuccess(Response<String> response) {
+                        if (suggestions != suggestionRequest) return;
+                        String json = response.body();
+                        try {
+                            for (JsonElement je : new Gson().fromJson(json, JsonArray.class)) {
+                                quickSearchWord.add(je.getAsJsonObject().get("t").getAsString());
+                            }
+                        } catch (Throwable th) {
+                            th.printStackTrace();
+                        }
+                        List<String> words = new ArrayList<>(new HashSet<>(quickSearchWord));
+                        EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_QUICK_SEARCH_WORD, words));
+                    }
+
+                    @Override
+                    public void onError(Response<String> response) {
+                        super.onError(response);
+                    }
+                });
+
+        searchResult();
+    }
+
+    private void searchResult() {
+        stopQuickSearch();
+        quickSearchData.clear();
+        quickResultIds.clear();
+        pendingSites.clear();
+        List<SourceBean> searchRequestList = new ArrayList<>();
+        searchRequestList.addAll(ApiConfig.get().getSourceBeanList());
+        SourceBean home = ApiConfig.get().getHomeSourceBean();
+        searchRequestList.remove(home);
+        searchRequestList.add(0, home);
+
+        for (SourceBean bean : searchRequestList) {
+            if (!bean.isSearchable() || !bean.isQuickSearch()) {
+                continue;
+            }
+            if (mCheckSources != null && !mCheckSources.containsKey(bean.getKey())) {
+                continue;
+            }
+            pendingSites.add(bean.getKey());
+        }
+        dispatchPendingSites();
+    }
+
+    // 弹窗重开只补查未完成站点。取消网络请求后仍可能收到回调，合并前再核对本轮标记。
+    private void dispatchPendingSites() {
+        if (pendingSites.isEmpty() || quickRequest != null) return;
+        Object request = new Object();
+        quickRequest = request;
+        String word = searchTitle;
+        searchExecutorService = Executors.newFixedThreadPool(5);
+        for (String key : pendingSites) {
+            searchExecutorService.execute(() -> {
+                if (request != quickRequest) return;
+                sourceViewModel.getQuickSearch(key, word, request, result -> runOnUiThread(() -> {
+                    if (request != quickRequest || !pendingSites.remove(key)) return;
+                    searchData(result);
+                }));
+            });
+        }
+    }
+
+    private void searchData(AbsXml absXml) {
+        if (absXml != null && absXml.movie != null && absXml.movie.videoList != null && absXml.movie.videoList.size() > 0) {
+            List<Movie.Video> data = new ArrayList<>();
+            for (Movie.Video video : absXml.movie.videoList) {
+                // 去除当前相同的影片
+                if (video == null || TextUtils.isEmpty(video.id) || TextUtils.isEmpty(video.sourceKey)) continue;
+                if (video.sourceKey.equals(sourceKey) && video.id.equals(vodId)) continue;
+                if (quickResultIds.add(video.sourceKey + "\0" + video.id)) data.add(video);
+            }
+            quickSearchData.addAll(data);
+            EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_QUICK_SEARCH, data));
+        }
+    }
+
+    private void insertVod(VodInfo vodInfo) {
+        if (Hawk.get(HawkConfig.PRIVATE_BROWSING, false)) {//无痕浏览
+            return;
+        }
+        try {
+            VodInfo.VodSeries episode = vodInfo.seriesMap.get(vodInfo.playFlag).get(vodInfo.playIndex);
+            vodInfo.playNote = episode.name;
+            vodInfo.playUrlId = EpisodeProgress.urlId(episode.url);
+        } catch (Throwable th) {
+            vodInfo.playNote = "";
+            vodInfo.playUrlId = null;
+        }
+        RoomDataManger.insertVodRecord(vodInfo.storageKey, vodInfo);
+        EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_HISTORY_REFRESH));
+    }
+
+    @Override
+    protected void onDestroy() {
+        registerActionReceiver(false);
+        super.onDestroy();
+        try {
+            if (mBatteryReceiver != null) {
+                unregisterReceiver(mBatteryReceiver);
+            }
+        } catch (Throwable ignored) {
+        }
+        // 注销广播接收器
+        if (mHomeKeyReceiver != null) {
+            try {
+                unregisterReceiver(mHomeKeyReceiver);
+            } catch (Throwable ignored) {
+            }
+            mHomeKeyReceiver = null;
+        }
+
+        stopQuickSearch();
+        cancelSuggestions();
+        if (detailRequest != null) OkGo.getInstance().cancelTag(detailRequest);
+    }
+
+    private boolean handleBack() {
+        if (mAllSeriesRightDialog != null && mAllSeriesRightDialog.isShow()) {
+            mAllSeriesRightDialog.dismiss();
+            return true;
+        }
+        if (mAllSeriesBottomDialog != null && mAllSeriesBottomDialog.isShow()) {
+            mAllSeriesBottomDialog.dismiss();
+            return true;
+        }
+        if (playFragment != null && playFragment.hideAllDialogSuccess()) {//fragment有弹窗隐藏并拦截返回
+            return true;
+        }
+        if (fullWindows) {
+            toggleFullPreview();
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event != null && playFragment != null && fullWindows) {
+            if (playFragment.dispatchKeyEvent(event)) {
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    // preview
+    VodInfo previewVodInfo = null;
+    boolean showPreview = Hawk.get(HawkConfig.SHOW_PREVIEW, true);
+    ; // true 开启 false 关闭
+    boolean fullWindows = false;
+    ViewGroup.LayoutParams windowsPreview = null;
+    ViewGroup.LayoutParams windowsFull = null;
+
+    public void toggleFullPreview() {
+        if (windowsPreview == null) {
+            windowsPreview = mBinding.previewPlayer.getLayoutParams();
+        }
+        if (windowsFull == null) {//全屏尺寸
+            windowsFull = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        }
+        fullWindows = !fullWindows;
+
+        //交由fragment处理播放器全屏逻辑
+        playFragment.changedLandscape(fullWindows);
+        //activity处理预览尺寸(全屏/非全屏预览)
+        mBinding.previewPlayer.setLayoutParams(fullWindows ? windowsFull : windowsPreview);
+        mBinding.detailComposeView.setVisibility(fullWindows ? View.GONE : View.VISIBLE);
+        toggleSubtitleTextSize();
+    }
+
+    void toggleSubtitleTextSize() {
+        int subtitleTextSize = SubtitleHelper.getTextSize(this);
+        if (!fullWindows) {
+            subtitleTextSize *= 0.6;
+        }
+        EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_SUBTITLE_SIZE_CHANGE, subtitleTextSize));
+    }
+
+    /**
+     * 应用内缓存选集弹窗
+     */
+    public void showCacheSelectDialog() {
+        if (vodInfo == null || vodInfo.seriesMap == null || vodInfo.seriesMap.get(vodInfo.playFlag) == null
+                || vodInfo.seriesMap.get(vodInfo.playFlag).isEmpty()) {
+            ToastUtils.showShort("资源异常,请稍后重试");
+            return;
+        }
+        new XPopup.Builder(this)
+                .isViewMode(true)
+                .maxHeight(ScreenUtils.getScreenHeight() - (ScreenUtils.getScreenHeight() / 4))
+                .asCustom(new CacheSelectDialog(this, vodInfo, pendingDownloadTasks))
+                .show();
+    }
+
+    private HashSet<String> getCachedUrls() {
+        try {
+            return new HashSet<>(CachedEpisodes.byCurrentUrl(vodInfo).keySet());
+        } catch (Throwable th) {
+            th.printStackTrace();
+            return new HashSet<>();
+        }
+    }
+
+    /** 下载门控:本剧已有任意一集成功开始播放(首帧)后,选集确认才直接入队 */
+    private boolean playbackStarted = false;
+    /** 播放开始前确认的缓存选集,等首帧后自动入队 */
+    private final List<DownloadEpisode> pendingDownloadTasks = new ArrayList<>();
+
+    /**
+     * 缓存选集确认入口:开始播放后才会自动开始下载。
+     * 已有集播放过→直接入队;否则先暂存,等 PlayFragment 首帧回调后自动入队。
+     */
+    public void queueDownloadAfterPlay(List<DownloadEpisode> tasks) {
+        if (playbackStarted || playFragment == null) {
+            int added = DownloadTaskManager.get().enqueue(tasks);
+            ToastUtils.showShort(added > 0 ? "已加入缓存队列，可在「我的缓存」查看进度" : "所选剧集已加入缓存");
+            return;
+        }
+        tasks = CachedEpisodes.newTasks(tasks, pendingDownloadTasks);
+        if (tasks.isEmpty()) {
+            ToastUtils.showShort("所选剧集已加入缓存");
+            return;
+        }
+        pendingDownloadTasks.addAll(tasks);
+        ToastUtils.showShort(String.format("开始播放后将自动开始缓存(%d集)", tasks.size()));
+        // 播放器空闲/出错(没有在加载)时主动起播当前集;正在加载则等它自己起播
+        if (playFragment.isPlayerIdleOrError()) {
+            jumpToPlay();
+        }
+    }
+
+    /** PlayFragment 首帧回调:任何一集真正开始播放,暂存的缓存任务一次性入队 */
+    public void onPlaybackStarted() {
+        playbackStarted = true;
+        if (pendingDownloadTasks.isEmpty()) return;
+        List<DownloadEpisode> tasks = new ArrayList<>(pendingDownloadTasks);
+        pendingDownloadTasks.clear();
+        int added = DownloadTaskManager.get().enqueue(tasks);
+        if (added > 0) ToastUtils.showShort(String.format("已开始播放,自动开始缓存(%d集)", added));
+    }
+
+    /**
+     * 刷新集数列表的"已缓存"角标
+     */
+    public void refreshCachedBadge() {
+        if (vodInfo == null || seriesAdapter == null || vodInfo.seriesMap == null
+                || vodInfo.seriesMap.get(vodInfo.playFlag) == null) return;
+        mCachedUrls = getCachedUrls();
+        seriesAdapter.setCachedUrls(mCachedUrls);
+        seriesAdapter.notifyDataSetChanged();
+        syncDetailUi();
+    }
+
+    public void use1DMDownload() {
+        if (vodInfo != null && vodInfo.seriesMap.get(vodInfo.playFlag).size() > 0) {
+            VodInfo.VodSeries vod = vodInfo.seriesMap.get(vodInfo.playFlag).get(vodInfo.playIndex);
+            String url = TextUtils.isEmpty(playFragment.getFinalUrl()) ? vod.url : playFragment.getFinalUrl();
+            // 创建Intent对象，启动1DM App
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            intent.setDataAndType(Uri.parse(url), "video/mp4");
+            intent.putExtra("title", vodInfo.name + " " + vod.name); // 传入文件保存名
+//            intent.setClassName("idm.internet.download.manager.plus", "idm.internet.download.manager.MainActivity");
+            intent.setClassName("idm.internet.download.manager.plus", "idm.internet.download.manager.Downloader");
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+
+            // 检查1DM App是否已安装
+            PackageManager pm = getPackageManager();
+            List<ResolveInfo> activities = pm.queryIntentActivities(intent, 0);
+            boolean isIntentSafe = activities.size() > 0;
+
+            if (isIntentSafe) {
+                startActivity(intent); // 启动1DM App
+            } else {
+                showCacheSelectDialog();
+            }
+        } else {
+            ToastUtils.showShort("资源异常,请稍后重试");
+        }
+    }
+
+    /**
+     * 画中画模式
+     */
+    public void enterPip() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+                || !getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            ToastUtils.showShort("该设备不支持画中画");
+            return;
+        }
+        if (isFinishing() || isDestroyed() || isInPictureInPictureMode()
+                || playFragment == null || playFragment.getPlayer() == null) return;
+
+        int[] size = playFragment.getPlayer().getVideoSize();
+        List<RemoteAction> actions = new ArrayList<>();
+        actions.add(generateRemoteAction(android.R.drawable.ic_media_previous, IntentKey.BROADCAST_ACTION_PREV, "Prev", "Play Previous"));
+        actions.add(generateRemoteAction(android.R.drawable.ic_media_play, IntentKey.BROADCAST_ACTION_PLAYPAUSE, "Play", "Play/Pause"));
+        actions.add(generateRemoteAction(android.R.drawable.ic_media_next, IntentKey.BROADCAST_ACTION_NEXT, "Next", "Play Next"));
+        resumeInPip = playFragment.getPlayer().isPlaying();
+        try {
+            PictureInPictureParams params = new PictureInPictureParams.Builder()
+                    .setAspectRatio(pipRatio(size[0], size[1]))
+                    .setActions(actions).build();
+            if (enterPictureInPictureMode(params)) return;
+        } catch (IllegalStateException | IllegalArgumentException | SecurityException denied) {
+            android.util.Log.w("LumaPlay", "无法进入画中画", denied);
+        }
+        resumeInPip = false;
+        ToastUtils.showShort("无法开启画中画，请检查系统设置");
+    }
+
+    private static Rational pipRatio(int width, int height) {
+        if (width <= 0 || height <= 0) return new Rational(16, 9);
+        if (width > height * 2.39) return new Rational(235, 100);
+        if (height > width * 2.39) return new Rational(100, 235);
+        return new Rational(width, height);
+    }
+
+    // 画中画回调与 Fragment.onPause 的先后因系统而异，resume 在播放中无副作用。
+    private void resumePipPlayback() {
+        if (resumeInPip && playFragment != null && playFragment.getPlayer() != null) {
+            playFragment.getPlayer().resume();
+        }
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.O)
+    private RemoteAction generateRemoteAction(int iconResId, int actionCode, String title, String desc) {
+        final PendingIntent intent =
+                PendingIntent.getBroadcast(
+                        DetailActivity.this,
+                        actionCode,
+                        new Intent(IntentKey.BROADCAST_ACTION).setPackage(getPackageName()).putExtra("action", actionCode),
+                        PendingIntent.FLAG_IMMUTABLE);
+        final Icon icon = Icon.createWithResource(DetailActivity.this, iconResId);
+        return (new RemoteAction(icon, title, desc, intent));
+    }
+
+    /**
+     * 事件接收广播(画中画/后台播放点击事件)
+     * @param isRegister 注册/注销
+     */
+    private void registerActionReceiver(boolean isRegister) {
+        if (isRegister) {
+            if (mRemoteActionReceiver != null) {
+                try {
+                    unregisterReceiver(mRemoteActionReceiver);
+                } catch (Throwable ignored) {
+                }
+                mRemoteActionReceiver = null;
+            }
+            mRemoteActionReceiver = new BroadcastReceiver() {
+
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    if (intent == null || !IntentKey.BROADCAST_ACTION.equals(intent.getAction())
+                            || playFragment == null || playFragment.getController() == null) {
+                        return;
+                    }
+
+                    int currentStatus = intent.getIntExtra("action", 1);
+                    if (currentStatus == IntentKey.BROADCAST_ACTION_PREV) {
+                        playFragment.playPrevious();
+                    } else if (currentStatus == IntentKey.BROADCAST_ACTION_PLAYPAUSE) {
+                        playFragment.getController().togglePlay();
+                    } else if (currentStatus == IntentKey.BROADCAST_ACTION_NEXT) {
+                        playFragment.playNext(false);
+                    } else if (currentStatus == IntentKey.BROADCAST_ACTION_CLOSE) {
+                        playServerSwitch(false);
+                        finish();
+                    }
+                }
+            };
+            androidx.core.content.ContextCompat.registerReceiver(
+                    this,
+                    mRemoteActionReceiver,
+                    new IntentFilter(IntentKey.BROADCAST_ACTION),
+                    androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+            );
+        } else {
+            if (mRemoteActionReceiver != null) {
+                try {
+                    unregisterReceiver(mRemoteActionReceiver);
+                } catch (Throwable ignored) {
+                }
+                mRemoteActionReceiver = null;
+            }
+            if (playFragment != null
+                    && playFragment.getPlayer() != null
+                    && playFragment.getController() != null
+                    && playFragment.getPlayer().isPlaying()) {// 退出画中画时,暂停播放(画中画的全屏也会触发,但全屏后会自动播放)
+                playFragment.getController().togglePlay();
+            }
+        }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode);
+        registerActionReceiver(Utils.supportsPiPMode() && isInPictureInPictureMode);
+        if (!isInPictureInPictureMode) {
+            resumeInPip = false;
+        } else if (playFragment != null && playFragment.getPlayer() != null && playFragment.getController() != null) {
+            if (!fullWindows) toggleFullPreview();
+            playFragment.getController().hideBottom();
+            resumePipPlayback();
+        }
+    }
+
+    /**
+     * 后台播放服务开关,开启时注册操作广播,关闭时注销
+     */
+    private void playServerSwitch(boolean open) {
+        if (open) {
+            if (playFragment == null || playFragment.getPlayer() == null || vodInfo == null) {
+                return;
+            }
+            String title = TextUtils.isEmpty(vodInfo.name) ? "LumaPlay" : vodInfo.name;
+            String epName = "";
+            if (vodInfo.seriesMap != null && vodInfo.playFlag != null) {
+                List<VodInfo.VodSeries> list = vodInfo.seriesMap.get(vodInfo.playFlag);
+                if (list != null && vodInfo.playIndex >= 0 && vodInfo.playIndex < list.size()) {
+                    VodInfo.VodSeries vod = list.get(vodInfo.playIndex);
+                    if (vod != null && !TextUtils.isEmpty(vod.name)) {
+                        epName = vod.name;
+                    }
+                }
+            }
+            registerActionReceiver(PlayService.start(playFragment.getPlayer(), title + "&&" + epName));
+        } else {
+            if (ServiceUtils.isServiceRunning(PlayService.class)) {
+                PlayService.stop();
+                registerActionReceiver(false);
+            }
+        }
+    }
+
+    public String getCurrentVodUrl() {
+        return playFragment == null ? "" : playFragment.getFinalUrl();
+    }
+
+    public void quickLineChange() {
+        List<VodInfo.VodSeriesFlag> flags = seriesFlagAdapter.getData();
+        if (flags.size() > 1) {
+            int currentIndex = 0;
+            for (int i = 0; i < flags.size(); i++) {
+                if (flags.get(i).selected) {
+                    currentIndex = i;
+                }
+            }
+            currentIndex += 1;
+            if (currentIndex >= flags.size()) {
+                currentIndex = 0;
+            }
+            chooseFlag(currentIndex);
+            mBinding.detailComposeView.postDelayed(() -> chooseSeries(vodInfo.playIndex, true), 260);
+        }
+    }
+
+    public void showParseRoot(boolean show, ParseAdapter adapter) {
+        mParseAdapter = adapter;
+        showParseRow = show;
+        syncDetailUi();
+    }
+
+}

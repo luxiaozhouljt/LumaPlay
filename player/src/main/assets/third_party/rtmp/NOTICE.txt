@@ -1,0 +1,23 @@
+Ant Media LibRtmp-Client-for-Android
+https://github.com/ant-media/LibRtmp-Client-for-Android/tree/3af67842f517f9c6bbd22b961878624d0c44b713
+
+Java classes from io.antmedia:rtmp-client:3.2.0. The native library
+librtmp-jni.so was rebuilt from the corresponding unmodified sources
+with Android NDK r28c for 16 KiB page alignment.
+
+The client is distributed under Apache License 2.0 (Apache-2.0.txt).
+It incorporates librtmp under GNU LGPL 2.1 or later (LGPL-2.1.txt).
+Copyright notices are retained in the source files in source.zip.
+
+source.zip includes the Java and native sources, headers and CMakeLists.txt.
+To rebuild a replacement native library, unzip source.zip and run from
+the extracted directory in a shell with CMake and Ninja in PATH and
+ANDROID_NDK_HOME set to the NDK root.
+
+cmake -G Ninja -S rtmp-client -B build -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-21 -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS="-include string.h"
+cmake --build build
+
+The player loads librtmp-jni.so by name. For a custom LumaPlay build,
+replace player/src/main/jniLibs/arm64-v8a/librtmp-jni.so with the rebuilt
+library before packaging the app. See player/rtmp/README.md for the
+exact build and verification commands used for this distribution.

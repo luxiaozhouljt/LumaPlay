@@ -1,0 +1,21 @@
+<resources>
+    <string name="local_play_action">Play</string>
+    <string name="local_pause_action">Pause</string>
+    <string name="local_retry_action">Retry</string>
+    <string name="local_timeline">Playback position</string>
+    <string name="local_back_ten">Back 10 s</string>
+    <string name="local_forward_ten">Forward 10 s</string>
+    <string name="local_pin_note">Pin one video at a time. LumaPlay keeps read access to this file until you unpin it.</string>
+    <string name="local_pin_action">Pin to home</string>
+    <string name="local_pin_done">Pinned to home</string>
+    <string name="local_pin_removed">Unpinned. The file is still on your device.</string>
+    <string name="local_pin_replace">Replace the pinned video?</string>
+    <string name="local_pin_explain">LumaPlay will keep read access to this video and unpin the previous one. Both files will stay on your device.</string>
+    <string name="local_pin_confirm">Replace</string>
+    <string name="local_pin_failed">Cannot keep read access. Choose a local video in the system file picker.</string>
+    <string name="local_unpin_failed">Could not unpin this video. Try again.</string>
+    <string name="local_pin_read_failed">Cannot read the pinned video right now.</string>
+    <string name="local_pick_failed">Cannot open the video. Choose the file again.</string>
+    <string name="local_picker_missing">Enable the system Files app to choose a video.</string>
+    <string name="local_picker_denied">Cannot open the file picker. Check your system settings.</string>
+</resources>

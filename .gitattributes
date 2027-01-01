@@ -1,0 +1,11 @@
+* text=auto
+/gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.so binary
+*.zip binary
+*.mp4 binary
+*.db binary
+# Preserve bytes compared against the release APK on every platform.
+**/src/main/assets/** -text
+/LICENSE -text
