@@ -11,8 +11,8 @@ android {
         applicationId 'com.lumaplay.app'
         minSdk 24
         targetSdk 36
-        versionCode 58
-        versionName '4.0.0-rc2'
+        versionCode 59
+        versionName '4.0.0'
         testInstrumentationRunner 'com.github.tvbox.osc.verification.DeviceChecks'
         multiDexEnabled true
         //设置room的Schema的位置

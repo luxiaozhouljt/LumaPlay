@@ -5,11 +5,19 @@
 ## Sub-features
 
 - `welcome-help` 打开和关闭使用帮助。
-- `library-cancel` 从我的片库进入文件选择器，取消后回到原页。
+- `library-cancel` 从「我的片库」进入文件选择器，取消后回到原页。
 
 ## How to get to it (user POV)
 
 打开应用，点首页右上角问号。关闭后点底部「我的」，再点「打开本地视频」。
+
+## 发布包手动核对「我的」与「离线」
+
+1. 点底部「我的」进入「我的片库」。顶部快捷区应只有「观看历史」和「我的收藏」。分别点开，核对页面与入口对应，返回后「我的」仍然选中。
+2. 滚动到页面底部，确认内容区没有重复的历史、收藏入口，也没有离线或缓存列表入口。底部导航中的「离线」应保留。
+3. 点底部「离线」，应显示离线列表或空状态，并且只有「离线」选中。切回「我的」再复查顶部。隐藏直播标签后重复切换，确认导航仍指向正确页面。
+
+在中英文和大字号下分别检查。两项快捷操作可并排或上下排列，文字和触控区域不能重叠。核对整页时保留顶部、下方内容与底栏选中状态的截图。用 TalkBack 逐项滑动，确认两项操作各只有一个可点击焦点。将这些观察与调试包的脚本结果分开记录。
 
 ## Driving it with ADB
 
@@ -17,7 +25,9 @@
 
 - 运行 `python -X utf8 tools/smoke.py --serial $serial --avd $avd welcome`。
 - 在未固定视频的专用模拟器上运行 `python -B -X utf8 tools/smoke.py --serial $serial --avd $avd sample`。出画后先用 Tab 进入键盘导航，再按空格暂停，用媒体键快进、后退，按 F 进入横屏。脚本识别并关闭 Android 首次全屏提示。返回后恢复播放，对比画面，再打开文件选择器。取消选择时短片应仍可见，退出后固定记录应保持为空。查看 sample、forward、full、cancelled 及 returned 截图。
-- 用原始字号和 1.8 倍字号分别运行 `python -B -X utf8 tools/first_run_ui.py --serial $serial --avd $avd --locale en`。中文应用环境改用 `--locale zh`。脚本只核验当前应用语言，要求空白片库。检查离线、我的、历史、收藏、订阅、设置与返回后的首页。英文环境会检查可见标签是否混有中文。
+- 用原始字号和 1.8 倍字号分别运行 `python -B -X utf8 tools/first_run_ui.py --serial $serial --avd $avd --locale en`。中文应用环境改用 `--locale zh`。脚本只核验当前应用语言，要求空白片库。英文环境会检查可见标签是否混有中文。
+  - 对照 `library` 和 `library-end` 的截图与 XML。脚本检查顶部历史、收藏可分别点击，并向下滚动至关于行，检查内容区没有重复入口和离线入口。
+  - 从「我的」点底栏「离线」应打开设备存储页。检查 `storage`，再核对 `history`、`favorites`、`subscriptions`、`settings` 及返回首页的 `returned`。
 - 复查深色背景上的返回及帮助图标。单独用 TalkBack 检查滑动焦点、双击操作和朗读。UI Automator 运行时会影响其他无障碍服务，两个检查分开执行。临时更改的应用语言、系统字号和辅助功能配置须在结束后还原。
 - 检查 home 和 help，首页两个按钮可见，帮助说明本地播放与第三方配置风险。
 - 检查 library、picker、cancelled 和 returned。取消选择后应回到「我的片库」，再次返回显示首页。

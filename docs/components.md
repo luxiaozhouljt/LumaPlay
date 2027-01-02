@@ -1,6 +1,6 @@
-# 4.0.0-rc2 发布组件核对表
+# 4.0.0 发布组件核对表
 
-[应用构建配置](../app/build.gradle) 标记为 4.0.0-rc2（58），发布 ABI 为 `arm64-v8a`。核对对象为本次签名发布包。路径相对于 Android 仓库根目录。
+[应用构建配置](../app/build.gradle) 标记为 4.0.0（59），发布 ABI 为 `arm64-v8a`。核对对象为本次签名发布包。路径相对于 Android 仓库根目录。
 
 安装包由 `app/build/outputs/apk/release/output-metadata.json` 定位。版本依据为模块构建文件及本机生成的 `app/build/intermediates/metadata_library_dependencies_report/release/collectReleaseDependencies/dependencies.pb`。报告中有 195 个不同的 Maven 坐标，含传递依赖和版本平台。下文摘录主要组件，APK 内的文件另行核对。
 
@@ -39,9 +39,9 @@
 | 网络和数据 | OkHttp 3.12.11，Okio 2.8.0，OkGo 3.0.4，NanoHTTPD 2.3.1，jsoup 1.14.1，Gson 2.8.7，XStream 1.4.15，Hawk 2.0.1，EventBus 3.2.0，Commons IO 2.11.0，ZXing 3.4.1，Guava 31.0.1-android |
 | 界面及图片 | RecyclerView 1.3.2，BaseRecyclerViewAdapterHelper 2.9.45-androidx，tv-recyclerview 3.0.0，Glide 4.12.0，Picasso 2.71828，Lottie 5.2.0，XPopup 2.10.0，ImmersionBar 3.2.2，AndroidAutoSize v1.2.1 |
 
-## 候选包复核
+## 正式包复核
 
-4.0.0-rc2（58）的发布签名 APK SHA-256 为 `8a3546678ac84255bcbfa3be7e0cec454d4a189c9b3989ff5122ecaa2074a783`。相对 RC1，本轮对照 [Brotli 许可原文](provenance/brotli/LICENSE)增加了第 4 份离线许可与声明检查。两份 APK 的 9 个 ARM64 库、7 个已有第三方文件和 4 份许可与声明均已逐字节复核。Gradle 的发布依赖报告仍有 195 个 Maven 坐标，旧 FFmpeg、IJK 和内嵌资源的待查项仍保留。
+4.0.0（59）的发布签名 APK SHA-256 为 `af8f5060284d0141ab5abf7a098f69f2ef291f2870651bf9d67d442eae2ad90a`。逐字节比对 RC2 和正式版，9 个 ARM64 库、7 个第三方文件和 4 份许可与声明均一致。Gradle 发布依赖报告也与 RC2 一致，含 195 个 Maven 坐标。旧 FFmpeg、IJK 和内嵌资源仍有待查项。
 
 后续构建可按以下步骤复查。
 

@@ -2,7 +2,7 @@
 
 LumaPlay 是一款 Android 手机影视播放器，支持本地视频、点播、直播、离线缓存和 DLNA 投屏。项目基于 [kertou/TVBox-mobile](https://github.com/kertou/TVBox-mobile) 的 v3.1.1（`423144c`）开发。
 
-**[下载 4.0.0-rc2 预发布版](https://github.com/luxiaozhouljt/LumaPlay/releases/tag/v4.0.0-rc2)** · [升级与测试记录](docs/maintenance.md) · [第三方组件](docs/components.md)
+**[下载 4.0.0 正式版](https://github.com/luxiaozhouljt/LumaPlay/releases/tag/v4.0.0)** · [升级与测试记录](docs/maintenance.md) · [第三方组件](docs/components.md)
 
 支持 Android 7.0 及以上的 ARM64 手机。下载 Release 中的签名 APK 即可安装，同页提供 SHA-256 校验文件。首次打开可以播放本机视频或内置无声短片。应用不附带在线片源，请仅使用有权访问的内容和可信配置。
 
@@ -18,12 +18,12 @@ LumaPlay 是一款 Android 手机影视播放器，支持本地视频、点播�
 - **有自己的 TVBox 配置**，点「添加订阅源」。添加网址会先请求配置以检查格式。启用时请核对来源，配置可能连接其他网站并运行第三方扩展。取消启用可保留原选择。删除当前订阅后，其他订阅需要手动启用。
 - **只有直播的订阅**，在首页点「前往直播」，再选频道开始播放。如果隐藏了直播入口，可在设置里关闭「隐藏直播界面」或从首页进入订阅管理。
 - **查看版本和许可**，在「我的」点版本号或「关于 LumaPlay」。无需联网即可阅读项目许可、Commons Lang 3 许可与声明、Brotli 解码器许可。
-- **找回看过的影片**，到「我的」打开「观看历史」或「我的收藏」。输入片名、来源或历史记录中的集数即可筛选，多个词用空格分开。片库内筛选不会把关键词发送到在线片源。
+- **找回看过的影片**，点「我的」顶部的「观看历史」或「我的收藏」。输入片名、来源或历史记录中的集数即可筛选，多个词用空格分开。片库内筛选不会把关键词发送到在线片源。
 - **整理片库**，点「管理」或长按影片，再勾选要移除的条目。「全选」只选当前结果。确认前可以取消。删除历史不影响收藏和离线文件。
 - **搜索在线影片**，先添加并选中一条订阅，再从首页打开搜索。如果部分片源请求失败，仍可查看其他结果，或重新搜索。
 - **观看直播**，在「直播」页直接导入自己的 M3U、M3U8、TXT 或 JSON 频道列表，也可以输入 HTTP 或 HTTPS 列表地址。列表不超过 8 MB。点选频道后开始播放，连接失败会尝试同一频道的其他线路。修改已有列表请到「我的」→「播放与系统设置」→「自定义直播源地址」。
 - **投到电视**，让手机和支持 DLNA 的电视接入同一网络，点播放器的投屏按钮并选择信任的设备。电视需要能独立访问播放地址。应用会过滤常见登录凭据和仅手机本地可用的地址。电视接受指令后，关闭窗口不会停止电视播放。
-- **管理离线视频**，在「离线」中点开影片，可以逐集暂停、继续或重试。断网后任务会等待联网，开启「离线缓存仅使用 Wi-Fi」时会等到连上 Wi-Fi。手动暂停的剧集需要点「继续」。
+- **管理离线视频**，点底栏「离线」，再点开影片，可以逐集暂停、继续或重试。断网后任务会等待联网，开启「离线缓存仅使用 Wi-Fi」时会等到连上 Wi-Fi。手动暂停的剧集需要点「继续」。
 - **清理缓存**，长按某一集可单独删除。删除整组或清空前会显示本次涉及的集数，确认窗口打开后加入的新任务会保留。
 
 - **升级或换机前**，进入「我的」→「播放与系统设置」→「配置备份与恢复」，先暂停下载，再导出备份文件。备份含订阅、历史、收藏和设置，也可能含私人地址和凭据，请保存在私人位置。
@@ -44,12 +44,12 @@ LumaPlay 是一款 Android 手机影视播放器，支持本地视频、点播�
 | `python tools/check.py` | 检查源文件，运行单测、Lint，构建和校验调试包 |
 | `python tools/check.py --offline --release` | 使用已缓存依赖，额外构建并校验本地签名的正式包 |
 | `python tools/check.py --unsigned-release` | 在没有发布密钥的 CI 中校验无签名正式包 |
-| `python tools/check.py --release --strict` | 重新编译 Kotlin 页面并校验签名试用包，拒绝跳过的单测和不符合 16 KB 对齐要求的库 |
+| `python tools/check.py --release --strict` | 重新编译 Kotlin 页面并校验签名发布包，拒绝跳过的单测和不符合 16 KB 对齐要求的库 |
 | `python tools/verify.py --require-16k debug release` | 复查现有的两个签名包，包含 16 KB 对齐检查 |
 
 参阅 [pstack 工作流](AGENTS.md) 和 [Android 模拟器验证技能](.cursor/skills/verify-lumaplay/SKILL.md)。默认检查拦截所有 Lint 错误及 WrongThread，核对最终 APK 的目标 SDK、存储权限、前台服务权限和 ZIP 对齐，并报告原生库的 ELF 对齐情况。CI 使用严格模式。构建会生成独立的设备测试 APK，运行方法见 [QuickJS、后台下载和 RTMP 验证](.cursor/skills/verify-lumaplay/features/native.md)。
 
-试用前在专用空白模拟器上[核对签名包首页](.cursor/skills/verify-lumaplay/features/welcome.md)，再按[升级与备份验证](.cursor/skills/verify-lumaplay/features/settings.md)和[真机验收表](.cursor/skills/verify-lumaplay/features/hardware.md)记录结果。
+发布前在专用空白模拟器上[核对签名包首页](.cursor/skills/verify-lumaplay/features/welcome.md)，再按[升级与备份验证](.cursor/skills/verify-lumaplay/features/settings.md)和[真机验收表](.cursor/skills/verify-lumaplay/features/hardware.md)记录结果。
 
 普通构建使用仓库内已编译的原生库。重新编译时，按 [QuickJS](quickjs/native/README.md) 和 [RTMP](player/rtmp/README.md) 的说明核对源码、许可证、工具链和校验值。
 

@@ -10,7 +10,6 @@ import com.github.tvbox.osc.base.BaseVbFragment;
 import com.github.tvbox.osc.bean.Subscription;
 import com.github.tvbox.osc.cache.RoomDataManger;
 import com.github.tvbox.osc.databinding.FragmentMyBinding;
-import com.github.tvbox.osc.download.DownloadStorage;
 import com.github.tvbox.osc.ui.activity.AboutActivity;
 import com.github.tvbox.osc.ui.activity.CollectActivity;
 import com.github.tvbox.osc.ui.activity.HistoryActivity;
@@ -51,13 +50,6 @@ public class MyFragment extends BaseVbFragment<FragmentMyBinding> {
             @Override
             public void onCollect() {
                 jumpActivity(CollectActivity.class);
-            }
-
-            @Override
-            public void onCache() {
-                if (mActivity instanceof MainActivity) {
-                    ((MainActivity) mActivity).goToTab(2);
-                }
             }
 
             @Override
@@ -113,18 +105,12 @@ public class MyFragment extends BaseVbFragment<FragmentMyBinding> {
         HeavyTaskUtil.executeNewTask(() -> {
             int historyCount = 0;
             int collectCount = 0;
-            long cacheBytes = 0;
             try {
                 historyCount = RoomDataManger.getLibraryHistory().size();
             } catch (Throwable ignored) {
             }
             try {
                 collectCount = RoomDataManger.getAllVodCollect().size();
-            } catch (Throwable ignored) {
-            }
-            try {
-                long cached = CacheFragment.getCachedTotalBytes();
-                cacheBytes = cached >= 0 ? cached : DownloadStorage.totalUsedBytes();
             } catch (Throwable ignored) {
             }
 
@@ -160,7 +146,6 @@ public class MyFragment extends BaseVbFragment<FragmentMyBinding> {
                     siteCount,
                     historyCount,
                     collectCount,
-                    DownloadStorage.formatSize(cacheBytes),
                     playerName + " · " + scaleName,
                     !Hawk.get(HawkConfig.HIDE_LIVE, false)
             );

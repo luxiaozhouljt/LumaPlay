@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="download310_title">我的缓存</string>
+    <string name="download310_title">@string/dock_offline</string>
+    <string name="download310_added">已加入缓存队列，可在底部「离线」查看进度</string>
+    <string name="download310_already_added">所选剧集已加入缓存</string>
     <string name="download310_back">返回</string>
     <string name="download310_clear">删除整组</string>
     <string name="download310_hint">点击已缓存的剧集播放，长按单集可删除</string>

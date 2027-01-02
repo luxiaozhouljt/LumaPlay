@@ -189,7 +189,7 @@ public class CacheSelectDialog extends BottomPopupView {
             ((DetailActivity) getContext()).queueDownloadAfterPlay(tasks);
         } else {
             int added = DownloadTaskManager.get().enqueue(tasks);
-            ToastUtils.showShort(added > 0 ? "已加入缓存队列，可在「我的缓存」查看进度" : "所选剧集已加入缓存");
+            ToastUtils.showShort(added > 0 ? R.string.download310_added : R.string.download310_already_added);
         }
         dismiss();
     }

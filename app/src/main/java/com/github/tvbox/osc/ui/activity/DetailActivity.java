@@ -1080,12 +1080,12 @@ public class DetailActivity extends BaseVbActivity<ActivityDetailBinding> {
     public void queueDownloadAfterPlay(List<DownloadEpisode> tasks) {
         if (playbackStarted || playFragment == null) {
             int added = DownloadTaskManager.get().enqueue(tasks);
-            ToastUtils.showShort(added > 0 ? "已加入缓存队列，可在「我的缓存」查看进度" : "所选剧集已加入缓存");
+            ToastUtils.showShort(added > 0 ? R.string.download310_added : R.string.download310_already_added);
             return;
         }
         tasks = CachedEpisodes.newTasks(tasks, pendingDownloadTasks);
         if (tasks.isEmpty()) {
-            ToastUtils.showShort("所选剧集已加入缓存");
+            ToastUtils.showShort(R.string.download310_already_added);
             return;
         }
         pendingDownloadTasks.addAll(tasks);

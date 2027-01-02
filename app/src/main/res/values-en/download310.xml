@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="download310_title">Downloads</string>
+    <string name="download310_title">@string/dock_offline</string>
+    <string name="download310_added">Downloads queued. Check progress in the Offline tab.</string>
+    <string name="download310_already_added">Selected episodes already added to downloads</string>
     <string name="download310_back">Back</string>
     <string name="download310_clear">Delete group</string>
     <string name="download310_hint">Tap a downloaded episode to play. Touch and hold to delete.</string>

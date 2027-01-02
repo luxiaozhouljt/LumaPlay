@@ -3,14 +3,12 @@
     <string name="lib39_no_sub">未配置订阅</string>
     <string name="lib39_unnamed_sub">未命名订阅</string>
     <string name="lib39_active_sub">当前订阅：%1$s</string>
-    <string name="lib39_downloads">离线缓存</string>
     <string name="lib39_media">片源与播放</string>
     <string name="lib39_local_info">用系统文件选择器打开一个视频</string>
     <string name="lib39_subscribe_info">导入或切换网络和本地 TVBox 订阅</string>
     <string name="lib39_live">频道直播</string>
     <string name="lib39_live_info">支持 M3U、M3U8、TXT 和 JSON 直播源</string>
     <string name="lib39_settings">播放与系统设置</string>
-    <string name="lib39_records">观影记录</string>
     <string name="lib39_about">关于 LumaPlay</string>
     <string name="lib39_opening">打开影片详情</string>
     <string name="lib39_select">选择此项</string>

@@ -3,14 +3,12 @@
     <string name="lib39_no_sub">No subscription</string>
     <string name="lib39_unnamed_sub">Unnamed subscription</string>
     <string name="lib39_active_sub">Active subscription — %1$s</string>
-    <string name="lib39_downloads">Downloads</string>
     <string name="lib39_media">Sources and playback</string>
     <string name="lib39_local_info">Choose a video on this device</string>
     <string name="lib39_subscribe_info">Import or switch TVBox subscriptions</string>
     <string name="lib39_live">Live TV</string>
     <string name="lib39_live_info">M3U, M3U8, TXT and JSON playlists</string>
     <string name="lib39_settings">Playback &amp; settings</string>
-    <string name="lib39_records">Viewing activity</string>
     <string name="lib39_about">About LumaPlay</string>
     <string name="lib39_opening">Open video details</string>
     <string name="lib39_select">Select this item</string>

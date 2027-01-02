@@ -48,7 +48,6 @@ data class MyCinemaUiState(
     val siteCount: Int = 0,
     val historyCount: Int = 0,
     val collectCount: Int = 0,
-    val cacheSizeText: String = "0 B",
     val playerSummary: String = "",
     val showLive: Boolean = true
 )
@@ -57,7 +56,6 @@ interface MyCinemaCallbacks {
     fun onLocalVideo()
     fun onHistory()
     fun onCollect()
-    fun onCache()
     fun onLive()
     fun onSubscription()
     fun onSetting()
@@ -86,7 +84,6 @@ class MyCinemaController(
 private fun MyLibrary(ui: MyCinemaUiState, callbacks: MyCinemaCallbacks) {
     val history = stringResource(R.string.library_history)
     val favorites = stringResource(R.string.library_favorites)
-    val downloads = stringResource(R.string.lib39_downloads)
     val about = stringResource(R.string.lib39_about)
     BoxWithConstraints(Modifier.fillMaxSize().background(T.Bg).statusBarsPadding()) {
         val stacked = maxWidth.value / LocalDensity.current.fontScale < 320f
@@ -119,13 +116,18 @@ private fun MyLibrary(ui: MyCinemaUiState, callbacks: MyCinemaCallbacks) {
             }
             item {
                 if (stacked) {
-                    // The full-width links replace the three narrow cards when text is large.
-                    ActivityLinks(ui, callbacks, history, favorites, downloads)
+                    CinemaGroupCard {
+                        LibraryLink(CinemaIcons.History, T.IconOrange, history,
+                            pluralStringResource(R.plurals.lib39_entries, ui.historyCount, ui.historyCount),
+                            callbacks::onHistory)
+                        LibraryLink(CinemaIcons.Bookmark, T.IconPink, favorites,
+                            pluralStringResource(R.plurals.lib39_titles, ui.collectCount, ui.collectCount),
+                            callbacks::onCollect, last = true)
+                    }
                 } else {
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Shortcut(history, ui.historyCount.toString(), callbacks::onHistory, accent = true)
                         Shortcut(favorites, ui.collectCount.toString(), callbacks::onCollect)
-                        Shortcut(downloads, ui.cacheSizeText, callbacks::onCache)
                     }
                 }
             }
@@ -141,11 +143,6 @@ private fun MyLibrary(ui: MyCinemaUiState, callbacks: MyCinemaCallbacks) {
                     }
                     LibraryLink(Icons.Rounded.Settings, T.IconBlue, stringResource(R.string.lib39_settings),
                         ui.playerSummary, callbacks::onSetting, last = true)
-                }
-            }
-            if (!stacked) item {
-                Section(stringResource(R.string.lib39_records)) {
-                    ActivityLinks(ui, callbacks, history, favorites, downloads)
                 }
             }
             item {
@@ -164,18 +161,6 @@ private fun Section(label: String, content: @Composable () -> Unit) {
         Text(label, Modifier.padding(start = 4.dp).semantics { heading() }, color = T.TextSecondary,
             fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         content()
-    }
-}
-
-@Composable
-private fun ActivityLinks(ui: MyCinemaUiState, callbacks: MyCinemaCallbacks,
-                          history: String, favorites: String, downloads: String) {
-    CinemaGroupCard {
-        LibraryLink(CinemaIcons.History, T.IconOrange, history,
-            pluralStringResource(R.plurals.lib39_entries, ui.historyCount, ui.historyCount), callbacks::onHistory)
-        LibraryLink(CinemaIcons.Bookmark, T.IconPink, favorites,
-            pluralStringResource(R.plurals.lib39_titles, ui.collectCount, ui.collectCount), callbacks::onCollect)
-        LibraryLink(CinemaIcons.DownloadForOffline, T.IconGreen, downloads, ui.cacheSizeText, callbacks::onCache, last = true)
     }
 }
 
